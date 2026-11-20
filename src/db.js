@@ -96,6 +96,20 @@ const MIGRATIONS = [
   ALTER TABLE devices ADD COLUMN configured_at TEXT;
   ALTER TABLE devices ADD COLUMN configured_lengths TEXT; -- JSON strip lengths written at that time
   `,
+
+  // 5: a daily on/off schedule per controller (run by the controller's own timers).
+  `
+  CREATE TABLE schedules (
+    device_id  INTEGER PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+    enabled    INTEGER NOT NULL DEFAULT 0,
+    start_time TEXT    NOT NULL,          -- 'HH:MM', lights on
+    end_time   TEXT    NOT NULL,          -- 'HH:MM', lights off (at or before start = the next day)
+    days       INTEGER NOT NULL DEFAULT 127, -- bit mask, Monday = 1 … Sunday = 64
+    time_zone  TEXT    NOT NULL,          -- e.g. 'America/New_York'
+    synced_at  TEXT,                      -- when it was last written to the controller and checked
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -172,6 +186,16 @@ module.exports = {
   getStripSettings: db.prepare(
     'SELECT settings, updated_at FROM strips WHERE device_id = ? AND strip_number = ? AND settings IS NOT NULL'
   ),
+  getSchedule: db.prepare('SELECT * FROM schedules WHERE device_id = ?'),
+  saveSchedule: db.prepare(`
+    INSERT INTO schedules (device_id, enabled, start_time, end_time, days, time_zone, synced_at, updated_at)
+    VALUES (@deviceId, @enabled, @start, @end, @days, @timeZone, NULL, datetime('now'))
+    ON CONFLICT(device_id) DO UPDATE SET enabled = excluded.enabled, start_time = excluded.start_time,
+      end_time = excluded.end_time, days = excluded.days, time_zone = excluded.time_zone,
+      synced_at = NULL, updated_at = excluded.updated_at
+  `),
+  markScheduleSynced: db.prepare("UPDATE schedules SET synced_at = datetime('now') WHERE device_id = ?"),
+
   saveStripSettings: db.prepare(
     "UPDATE strips SET settings = ?, updated_at = datetime('now') WHERE device_id = ? AND strip_number = ?"
   ),

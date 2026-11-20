@@ -3,6 +3,9 @@
 Light Ops Permanent Lighting's web app for controlling WLED light controllers on a home network.
 
 - **Sign in / create account**
+- **Dashboard tab**: the controller in use (shared with Controls) with its status (online, firmware,
+  Wi-Fi signal, its clock), an **On/Off** button, and a **Schedule**: lights-on and lights-off times,
+  days of the week, and the time zone (detected from the phone). See "Schedules" below.
 - **Setup tab**: find WLED controllers on the network (no IP address needed) and add them, or add one
   by IP address; edit each controller's strips (lights per strip), update its address, remove it, or
   **Set up controller** (writes the standard LED settings and presets; see below).
@@ -110,6 +113,11 @@ phone back to the home Wi-Fi afterwards.
 | GET    | `/api/devices/:id/strips/:strip/settings` | | Saved settings (or defaults) |
 | PUT    | `/api/devices/:id/strips/:strip/settings` | settings | Save settings     |
 | POST   | `/api/devices/:id/strips/:strip/apply` | settings | Send settings to the WLED device |
+| GET    | `/api/devices/:id/status` |                 | Online?, on/off, brightness, firmware, clock, Wi-Fi |
+| POST   | `/api/devices/:id/power` | `{ on: true\|false }` | Turn the lights on or off |
+| GET    | `/api/devices/:id/schedule` |               | The saved schedule (or `null`) |
+| PUT    | `/api/devices/:id/schedule` | `{ enabled, start: "HH:MM", end: "HH:MM", days, timeZone }` | Save the schedule and write it to the controller |
+| GET    | `/api/devices/time-zone` | `?name=America/New_York` | How the controller's clock is set for a time zone |
 
 `:strip` is a strip number (1, 2, …) or `all`.
 
@@ -125,6 +133,21 @@ Settings: `{ effect, color: "#rrggbb", brightness: 1–255, speed: 0–255, pixe
 | Colorful | effect 34 |
 | Repeated Pattern | per-LED colors (`seg.i`): a pattern of `num_lights_rp` (2, 3, 5 or 10) colors repeated along every light of the strip, sent 256 lights per request |
 
+### Schedules
+The schedule runs on the controller itself (WLED's time-controlled presets), so it works when this
+computer is off. Saving a schedule:
+- adds two presets, "Light Ops: lights on" (`{"on": true}`, the last look that was applied) and
+  "Light Ops: lights off", using the highest free preset numbers (250, 249, …) so presets made in WLED aren't touched;
+- adds two timers for them (Config → Time & Macros), keeping the controller's other timers. An off time at or
+  before the on time means the next morning. `days` is a bit mask: Monday = 1 … Sunday = 64 (127 = every day);
+- sets the controller's clock (internet time, NTP) to the time zone. WLED has its own list of zones:
+  zones with daylight saving use the matching WLED zone (US, Canada, Europe, Australia, New Zealand, Alaska),
+  zones without it (Puerto Rico, Arizona, Hawaii, …) use their exact UTC offset. Other zones with daylight
+  saving can't be followed, and the Dashboard says so;
+- reads the settings back to confirm them.
+
+WLED before 16.0 has 8 timer slots; if they're full, the app says so.
+
 Rules: usernames are 3–32 characters (letters, numbers, `_ . -`) and unique regardless of case. Passwords need at least 8 characters.
 
 ## Database schema
@@ -133,6 +156,8 @@ Rules: usernames are 3–32 characters (letters, numbers, `_ . -`) and unique re
 - `devices`: `id`, `user_id`, `name`, `host` (controller IP), `mdns` (`.local` name), `mac`, `created_at`,
   `configured_at` / `configured_lengths` (last Set up controller, and the strips it wrote)
 - `strips`: `device_id`, `strip_number`, `length`, `settings` (JSON, empty until saved), `updated_at`
+- `schedules`: `device_id`, `enabled`, `start_time`, `end_time`, `days`, `time_zone`, `synced_at` (last written
+  to the controller and confirmed), `updated_at`
 
 The device's strip count and total lights are calculated from its strips.
 

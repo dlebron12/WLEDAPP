@@ -27,6 +27,23 @@ const App = {
   devices: [],
   listeners: [],
   onDevicesChanged(fn) { this.listeners.push(fn); },
+  // The controller in use, shared by Dashboard and Controls (and remembered for next time).
+  selectionListeners: [],
+  switchGuards: [],
+  onSelectionChanged(fn) { this.selectionListeners.push(fn); },
+  // A tab can refuse a switch, e.g. Controls with unsaved changes (after asking).
+  guardSwitch(fn) { this.switchGuards.push(fn); },
+  canSwitch() { return this.switchGuards.every((fn) => fn()); },
+  selectedDevice() {
+    return this.devices.find((d) => d.id === this.me.selectedDeviceId) || this.devices[0] || null;
+  },
+  selectDevice(id, from) {
+    id = Number(id);
+    if (!id || this.me.selectedDeviceId === id) return;
+    this.me.selectedDeviceId = id;
+    api('/api/me/selected-device', { method: 'PUT', body: { deviceId: id } }).catch(() => {});
+    this.selectionListeners.forEach((fn) => fn(id, from));
+  },
   async reloadDevices() {
     this.devices = await api('/api/devices');
     this.listeners.forEach((fn) => fn(this.devices));
@@ -36,16 +53,19 @@ const App = {
 
 // ---------- Tabs ----------
 function showTab(name) {
-  if (!['controls', 'setup'].includes(name)) name = 'controls';
+  if (!['dashboard', 'controls', 'setup'].includes(name)) name = 'dashboard';
   document.querySelectorAll('[data-tab]').forEach((t) => {
     const active = t.dataset.tab === name;
     t.classList.toggle('active', active);
     t.setAttribute('aria-selected', String(active));
   });
+  $('tab-dashboard').hidden = name !== 'dashboard';
   $('tab-controls').hidden = name !== 'controls';
   $('tab-setup').hidden = name !== 'setup';
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+  tabListeners.forEach((fn) => fn(name));
 }
+const tabListeners = [];
 document.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.goto)));
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -57,11 +77,11 @@ $('logout').addEventListener('click', async () => {
 });
 
 // ---------- Start ----------
-// DOMContentLoaded fires after all three scripts have run, so both tabs have subscribed by then.
+// DOMContentLoaded fires after all the scripts have run, so every tab has subscribed by then.
 window.addEventListener('DOMContentLoaded', async () => {
   App.me = await api('/api/me');
   $('username').textContent = App.me.username;
   await App.reloadDevices();
   // Open the tab from the URL, or Setup when there's nothing to control yet.
-  showTab(location.hash.slice(1) || (App.devices.length ? 'controls' : 'setup'));
+  showTab(location.hash.slice(1) || (App.devices.length ? 'dashboard' : 'setup'));
 });

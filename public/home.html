@@ -9,11 +9,12 @@
 </head>
 <body class="app">
   <header class="topbar">
-    <a class="brand-lockup" href="#controls" aria-label="Light Ops">
+    <a class="brand-lockup" href="#dashboard" aria-label="Light Ops">
       <img src="/img/logo-mark.png" alt="" width="233" height="96" class="mark">
       <img src="/img/logo-wordmark.png" alt="Light Ops" width="358" height="52" class="wordmark">
     </a>
     <nav class="tabs nav" role="tablist">
+      <button class="tab" role="tab" data-tab="dashboard" aria-controls="tab-dashboard">Dashboard</button>
       <button class="tab" role="tab" data-tab="controls" aria-controls="tab-controls">Controls</button>
       <button class="tab" role="tab" data-tab="setup" aria-controls="tab-setup">Setup</button>
     </nav>
@@ -22,6 +23,73 @@
       <button id="logout" class="link">Sign out</button>
     </div>
   </header>
+
+  <!-- ================= Dashboard ================= -->
+  <main class="card wide" id="tab-dashboard" role="tabpanel" hidden>
+    <h2>Dashboard</h2>
+
+    <div id="dash-empty" class="empty-state" hidden>
+      <p>No controllers set up yet.</p>
+      <button type="button" class="primary inline" data-goto="setup">Go to Setup</button>
+    </div>
+
+    <div id="dash-body" hidden>
+      <!-- The controller in use (shared with Controls) -->
+      <section class="dash-panel" aria-labelledby="dash-device-label">
+        <div class="dash-head">
+          <div class="field dash-device">
+            <label for="dash-device" id="dash-device-label">Controller</label>
+            <select id="dash-device"></select>
+          </div>
+          <span id="dash-online" class="pill">Checking…</span>
+        </div>
+        <ul id="dash-facts" class="facts"></ul>
+        <div class="power-row">
+          <button type="button" id="power" class="power" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.4 6.6a8 8 0 1 0 11.2 0" /></svg>
+            <span id="power-label">Off</span>
+          </button>
+          <div>
+            <p class="power-state" id="power-state">Lights are off</p>
+            <p class="hint" id="dash-clock"></p>
+          </div>
+        </div>
+        <p class="status" id="power-status" role="status"></p>
+      </section>
+
+      <!-- Schedule: written to the controller's own timers -->
+      <section class="dash-panel" aria-labelledby="schedule-title">
+        <div class="dash-head">
+          <h3 id="schedule-title">Schedule</h3>
+          <label class="switch">
+            <input type="checkbox" id="schedule-enabled">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>Run on a schedule</span>
+          </label>
+        </div>
+        <form id="schedule-form" novalidate>
+          <div class="grid-2">
+            <label>Lights on <input type="time" id="schedule-start" value="18:00" required></label>
+            <label>Lights off <input type="time" id="schedule-end" value="23:00" required></label>
+          </div>
+          <div class="field">
+            <span class="label" id="days-label">Days</span>
+            <div class="days" role="group" aria-labelledby="days-label" id="schedule-days"></div>
+          </div>
+          <div class="field">
+            <label for="schedule-tz">Time zone</label>
+            <select id="schedule-tz"></select>
+            <p class="hint" id="schedule-tz-note"></p>
+          </div>
+          <p class="schedule-summary" id="schedule-summary"></p>
+          <p class="status" id="schedule-status" role="status"></p>
+          <div class="row">
+            <button type="submit" class="primary inline" id="schedule-save">Save schedule</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
 
   <!-- ================= Controls ================= -->
   <main class="card wide" id="tab-controls" role="tabpanel" hidden>
@@ -204,5 +272,6 @@
   <script src="/app.js"></script>
   <script src="/setup.js"></script>
   <script src="/controls.js"></script>
+  <script src="/dashboard.js"></script>
 </body>
 </html>

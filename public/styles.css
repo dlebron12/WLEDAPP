@@ -415,3 +415,81 @@ button.link { color: var(--blue); }
   .topbar { background: var(--navy-2); }
   input, select { background: var(--navy); }
 }
+
+/* ================= Dashboard ================= */
+#dash-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dash-panel {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+}
+.dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dash-head h3 { margin: 0; font-size: 1.1rem; }
+.dash-device { flex: 1 1 220px; margin: 0; }
+.dash-device.single select { appearance: none; pointer-events: none; background-image: none; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border);
+}
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--ok); }
+.pill.off { color: var(--error); }
+
+.facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; color: var(--muted); }
+
+/* On/off: a large round button, gold and glowing when the lights are on */
+.power-row { display: flex; align-items: center; gap: 18px; }
+.power {
+  flex: none; display: grid; place-items: center; gap: 2px; width: 92px; height: 92px; padding: 0;
+  border-radius: 50%; border: 2px solid var(--border); background: var(--bg); color: var(--muted);
+  font-weight: 700; cursor: pointer; transition: background 0.2s, box-shadow 0.2s, color 0.2s;
+}
+.power svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.power.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 28px var(--accent); }
+.power:disabled { opacity: 0.5; cursor: not-allowed; }
+.power:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }
+.power-state { margin: 0 0 4px; font-size: 1.05rem; font-weight: 600; }
+#power-status:empty, #schedule-status:empty { display: none; }
+#power-status, #schedule-status { margin: 0; }
+
+/* Schedule */
+#schedule-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#tab-dashboard select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+#schedule-form .grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+#schedule-form input[type="time"] { min-width: 0; width: 100%; }
+#schedule-form .field { margin: 0; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text); font-size: 0.95rem; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track {
+  position: relative; width: 46px; height: 26px; border-radius: 999px; background: var(--border); transition: background 0.2s;
+}
+.switch-track::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px #0004; transition: transform 0.2s;
+}
+.switch input:checked + .switch-track { background: var(--accent); }
+.switch input:checked + .switch-track::after { transform: translateX(20px); }
+.switch input:focus-visible + .switch-track { outline: 3px solid var(--text); outline-offset: 2px; }
+
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px; }
+.days button {
+  padding: 9px 0; border-radius: 10px; border: 1px solid var(--border); background: transparent;
+  color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+}
+.days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#schedule-form :disabled { opacity: 0.55; cursor: not-allowed; }
+.schedule-summary { margin: 0; font-weight: 600; }
+#schedule-tz-note.warn { color: #b26a00; }
+@media (prefers-color-scheme: dark) { #schedule-tz-note.warn { color: #ffb84d; } }
+
+/* Phones: three tabs, the logo and Sign out on one line (after the logo rules so these win) */
+@media (max-width: 480px) {
+  .topbar { gap: 6px; padding: 0 10px; }
+  .brand-lockup .mark { height: 32px; }
+  .tabs.nav { min-width: 0; }
+  .tabs.nav .tab { padding: 16px 6px 14px; font-size: 0.9rem; }
+  .account { flex: none; margin-left: 4px; font-size: 0.85rem; }
+}
+@media (max-width: 360px) {
+  .brand-lockup { display: none; } /* not enough room for the logo next to three tabs and Sign out */
+}

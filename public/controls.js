@@ -28,11 +28,16 @@ const settingsUrl = (suffix = 'settings') => `/api/devices/${els.device.value}/s
 
 // Saves the selection so Controls opens on this controller next time (on any browser).
 function rememberSelection() {
-  const id = Number(els.device.value);
-  if (!id || App.me.selectedDeviceId === id) return;
-  App.me.selectedDeviceId = id;
-  api('/api/me/selected-device', { method: 'PUT', body: { deviceId: id } }).catch(() => {});
+  App.selectDevice(els.device.value, 'controls');
 }
+
+// Switching controller on the Dashboard: ask first if there are unsaved changes here.
+App.guardSwitch(() => !isDirty() || confirm('Discard unsaved changes on Controls?'));
+App.onSelectionChanged((id, from) => {
+  if (from === 'controls' || els.device.value === String(id)) return;
+  els.device.value = String(id);
+  showSelectedDevice();
+});
 
 // Called whenever the list of controllers changes (page load, or added/edited/removed in Setup).
 let shownDevice = null; // JSON of the device the controls were last loaded for
@@ -125,12 +130,16 @@ els.strip.addEventListener('focus', () => { lastStrip = els.strip.value; });
 els.device.addEventListener('change', () => {
   if (isDirty() && !confirm('Discard unsaved changes?')) { els.device.value = lastDevice; return; }
   rememberSelection();
+  showSelectedDevice();
+});
+
+function showSelectedDevice() {
   const d = currentDevice();
   shownDevice = JSON.stringify({ id: d.id, stripLengths: d.stripLengths });
   showDeviceInfo();
   showStrips();
   loadSettings().catch((e) => setStatus(e.message, 'error'));
-});
+}
 els.strip.addEventListener('change', () => {
   if (isDirty() && !confirm('Discard unsaved changes?')) { els.strip.value = lastStrip; return; }
   loadSettings().catch((e) => setStatus(e.message, 'error'));
