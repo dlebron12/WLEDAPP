@@ -440,11 +440,11 @@ button.link { color: var(--blue); }
 /* On/off: a large round button, gold and glowing when the lights are on */
 .power-row { display: flex; align-items: center; gap: 18px; }
 .power {
-  flex: none; display: grid; place-items: center; gap: 2px; width: 92px; height: 92px; padding: 0;
-  border-radius: 50%; border: 2px solid var(--border); background: var(--bg); color: var(--muted);
+  flex: none; display: grid; place-items: center; align-content: center; gap: 4px; width: 92px; height: 92px; padding: 0;
+  border-radius: 50%; border: 2px solid var(--accent); background: transparent; color: var(--text);
   font-weight: 700; cursor: pointer; transition: background 0.2s, box-shadow 0.2s, color 0.2s;
 }
-.power svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.power svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .power.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 28px var(--accent); }
 .power:disabled { opacity: 0.5; cursor: not-allowed; }
 .power:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }

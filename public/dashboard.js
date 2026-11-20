@@ -5,7 +5,7 @@ const REFRESH_MS = 15000;
 
 const dash = {
   device: $('dash-device'), online: $('dash-online'), facts: $('dash-facts'),
-  power: $('power'), powerLabel: $('power-label'), powerState: $('power-state'),
+  power: $('power'), powerState: $('power-state'),
   powerStatus: $('power-status'), clock: $('dash-clock'),
   enabled: $('schedule-enabled'), start: $('schedule-start'), end: $('schedule-end'),
   days: $('schedule-days'), tz: $('schedule-tz'), tzNote: $('schedule-tz-note'),
@@ -65,7 +65,7 @@ function showFacts(d, status) {
 function showPower(on) {
   dash.power.setAttribute('aria-pressed', String(on));
   dash.power.classList.toggle('on', on);
-  dash.powerLabel.textContent = on ? 'On' : 'Off';
+  // The label always reads On/Off; the button is filled when the lights are on, unfilled when off.
   dash.power.setAttribute('aria-label', on ? 'Lights on: turn off' : 'Lights off: turn on');
   dash.powerState.textContent = on ? 'Lights are on' : 'Lights are off';
 }
