@@ -1,7 +1,10 @@
-# Theme options (not decided yet)
+# Theme options
 
-Nine ways to restyle the app, in three palette families. **None of these is applied to the app.**
-They are kept here until a permanent choice is made.
+**Decision: NAVYLUXE Option C ("Gold Statement")**, applied in `public/styles.css`, with one change:
+in light mode the header (logo, tabs, Sign out) is white like Option A's, with a gold underline on the
+active tab. In dark mode the header stays navy with a gold line.
+
+The nine options below are kept for reference, in three palette families.
 
 Every option has a **light** and a **dark** version; the app follows the phone/computer's light or
 dark setting. In all of them the light preview stays a night scene, and low-contrast colors (gold,

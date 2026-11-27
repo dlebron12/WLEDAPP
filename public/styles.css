@@ -399,11 +399,13 @@ input[type="file"] { max-width: 100%; font-size: 0.85rem; }
 .preview.paintable .bulb.picking { outline: 3px solid #fff; outline-offset: 3px; border-radius: 50%; }
 
 /* ---------- Theme: NAVYLUXE Option C component rules ---------- */
-/* Navy header bar with a gold line, in both light and dark mode. */
-.topbar { background: var(--navy); border-bottom: 2px solid var(--gold); }
-.topbar .tab { color: #b9c0d4; }
-.topbar .tab.active { color: var(--gold); border-bottom-color: var(--gold); border-bottom-width: 3px; }
-.topbar .account, .topbar .account .link { color: #e9e4d8; }
+/* Header: white in light mode (as in Option A), navy with a gold line in dark mode.
+   The active tab has a gold underline; its text stays navy on white, where gold text is too faint. */
+.topbar { background: var(--card); border-bottom: 1px solid var(--border); }
+.topbar .tab { color: var(--muted); }
+.topbar .tab.active { color: var(--navy); border-bottom-color: var(--gold); border-bottom-width: 3px; }
+.topbar .account { color: var(--muted); }
+.topbar .account .link { color: var(--blue); }
 /* Gold strip across the top of every card; gold underline on active tabs. */
 .card { border-top: 4px solid var(--gold); }
 .tab.active { border-bottom-color: var(--gold); border-bottom-width: 3px; }
@@ -412,7 +414,10 @@ button.link { color: var(--blue); }
 @media (prefers-color-scheme: dark) {
   button.link { color: var(--gold); }
   .card { border: 1px solid rgba(239, 192, 123, 0.45); border-top: 4px solid var(--gold); }
-  .topbar { background: var(--navy-2); }
+  .topbar { background: var(--navy-2); border-bottom: 2px solid var(--gold); }
+  .topbar .tab { color: #b9c0d4; }
+  .topbar .tab.active { color: var(--gold); }
+  .topbar .account, .topbar .account .link { color: #e9e4d8; }
   input, select { background: var(--navy); }
 }
 
