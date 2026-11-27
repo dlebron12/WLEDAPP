@@ -156,9 +156,22 @@ function syncInputs() {
   updateVisibility();
 }
 
+// Brightness slider: the filled part of the track runs from dim to bright yellow, and the handle
+// takes the yellow of the current brightness (CSS variables, see .brightness-slider).
+const DIM_YELLOW = [92, 76, 0];      // #5c4c00 at the lowest brightness
+const BRIGHT_YELLOW = [255, 236, 0]; // #ffec00 at full brightness
+function paintBrightness(value) {
+  const t = (value - 1) / 254;
+  const rgb = DIM_YELLOW.map((c, i) => Math.round(c + (BRIGHT_YELLOW[i] - c) * t));
+  els.brightness.style.setProperty('--fill', `${(t * 100).toFixed(1)}%`);
+  els.brightness.style.setProperty('--thumb', `rgb(${rgb.join(', ')})`);
+  els.brightness.style.setProperty('--glow', `rgba(255, 236, 0, ${(0.15 + 0.6 * t).toFixed(2)})`);
+}
+
 function updateVisibility() {
   const e = settings.effect;
   els.brightnessVal.textContent = Math.round((settings.brightness / 255) * 100) + '%';
+  paintBrightness(settings.brightness);
   els.speedVal.textContent = Math.round((settings.speed / 255) * 100) + '%';
   $('speed-field').hidden = e === 'solid' || e === 'individual' || e === 'repeated';
   $('color-field').hidden = e === 'colorful' || e === 'repeated' || e === 'individual';

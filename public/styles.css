@@ -498,3 +498,38 @@ button.link { color: var(--blue); }
 @media (max-width: 360px) {
   .brand-lockup { display: none; } /* not enough room for the logo next to three tabs and Sign out */
 }
+
+/* Brightness: a yellow that gets brighter as brightness goes up (colors set by paintBrightness in controls.js) */
+.brightness-slider {
+  --fill: 50%; --thumb: #ad9c00; --glow: rgba(255, 236, 0, 0.45);
+  --empty: #e4ddd0;
+  -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer;
+}
+.brightness-slider::-webkit-slider-runnable-track {
+  height: 10px; border-radius: 999px; border: 1px solid #0000001f;
+  background:
+    linear-gradient(90deg, transparent var(--fill), var(--empty) var(--fill)),
+    linear-gradient(90deg, #5c4c00, #ffec00);
+}
+.brightness-slider::-moz-range-track {
+  height: 10px; border-radius: 999px; border: 1px solid #0000001f;
+  background:
+    linear-gradient(90deg, transparent var(--fill), var(--empty) var(--fill)),
+    linear-gradient(90deg, #5c4c00, #ffec00);
+}
+.brightness-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%;
+  background: var(--thumb); border: 3px solid #fff; box-shadow: 0 0 0 1px #0003, 0 0 12px 3px var(--glow);
+}
+.brightness-slider::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--thumb); border: 3px solid #fff; box-shadow: 0 0 0 1px #0003, 0 0 12px 3px var(--glow);
+}
+.brightness-slider:focus { outline: none; }
+.brightness-slider:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--text); outline-offset: 2px; }
+.brightness-slider:focus-visible::-moz-range-thumb { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  .brightness-slider { --empty: #2a3352; }
+  .brightness-slider::-webkit-slider-runnable-track { border-color: #ffffff1f; }
+  .brightness-slider::-moz-range-track { border-color: #ffffff1f; }
+}
