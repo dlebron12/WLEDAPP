@@ -115,6 +115,14 @@ const MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT 'auto'; -- 'auto' (follow the device), 'light' or 'dark'
   `,
+
+  // 7: the getting-started guide, and the house shown in the preview.
+  `
+  ALTER TABLE users ADD COLUMN onboarding_step INTEGER;                -- guide step 1–4; NULL = finished or skipped
+  ALTER TABLE users ADD COLUMN house_type  TEXT NOT NULL DEFAULT 'brick'; -- 'brick' (Brick Home) or 'mine' (My House)
+  ALTER TABLE users ADD COLUMN house_photo TEXT;                       -- file name in data/uploads
+  ALTER TABLE users ADD COLUMN house_lines TEXT;                       -- JSON [[[x, y], …], …], x and y from 0 to 1
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -171,8 +179,12 @@ const saveDevice = db.transaction(({ id, userId, name, host, mdns, mac, stripLen
 
 module.exports = {
   db,
+  dataDir,
   findUserByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
-  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id, theme FROM users WHERE id = ?'),
+  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id, theme, onboarding_step, house_type, house_photo, house_lines FROM users WHERE id = ?'),
+  setOnboardingStep: db.prepare('UPDATE users SET onboarding_step = ? WHERE id = ?'),
+  saveHouse: db.prepare('UPDATE users SET house_type = ?, house_lines = ? WHERE id = ?'),
+  setHousePhoto: db.prepare('UPDATE users SET house_photo = ? WHERE id = ?'),
   saveUserSettings: db.prepare('UPDATE users SET theme = ? WHERE id = ?'),
   setSelectedDevice: db.prepare('UPDATE users SET selected_device_id = ? WHERE id = ?'),
   insertUser: db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)'),

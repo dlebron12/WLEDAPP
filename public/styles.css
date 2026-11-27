@@ -540,3 +540,84 @@ button.link { color: var(--blue); }
 @media (max-width: 480px) {
   .topbar .account { display: none; }
 }
+
+/* ================= House type (Settings) and My House ================= */
+/* Preview on Controls with the user's photo: the photo's own proportions, dimmed like dusk so
+   the lights stand out. */
+.preview .house-photo { display: none; }
+.preview.house.photo { aspect-ratio: var(--photo-ratio, 4 / 3); }
+.preview.house.photo .house-art { display: none; }
+.preview.house.photo .house-photo {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: brightness(0.62) saturate(0.9);
+}
+
+.house-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.house-choice {
+  display: grid; gap: 8px; padding: 8px; text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  background: var(--card); border: 2px solid var(--border); border-radius: 12px;
+}
+.house-choice[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.house-thumb { display: block; width: 100%; aspect-ratio: 1000 / 640; height: auto; object-fit: cover; border-radius: 8px; }
+.house-thumb-mine {
+  display: grid; place-items: center; background: var(--panel) center / cover no-repeat;
+  border: 1px dashed var(--border); color: var(--muted);
+}
+.house-thumb-mine svg { width: 34%; height: auto; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.house-thumb-mine.has-photo { border-style: solid; }
+.house-thumb-mine.has-photo svg { display: none; }
+.house-name { display: grid; line-height: 1.25; }
+.house-name small { color: var(--muted); font-size: 0.8rem; }
+
+.my-house { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.my-house[hidden] { display: none; }
+.line-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.line-editor[hidden] { display: none; }
+.editor-instructions { margin: 0; font-size: 0.95rem; }
+.photo-stage { position: relative; border-radius: 10px; overflow: hidden; cursor: crosshair; touch-action: manipulation; background: #000; }
+.photo-stage img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.photo-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mark-line { fill: none; stroke: #efc07b; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.75; }
+.mark-line.current { opacity: 1; }
+.mark-point { fill: #fff; stroke: #1a1a2e; stroke-width: 3; }
+.mark-point.current { fill: #efc07b; }
+.mark-glow { fill: #ffd27a; opacity: 0.45; }
+.mark-bulb { fill: #fff6d8; }
+.editor-tools button { padding: 8px 12px; }
+.editor-tools button:disabled { opacity: 0.45; cursor: not-allowed; }
+#house-status:empty { display: none; }
+#house-status { margin: 0; }
+
+/* Photo permission prompt (before opening the photo library) */
+.permission-dialog {
+  width: min(340px, calc(100vw - 32px)); padding: 22px 20px 18px; border: none; border-radius: 16px;
+  background: var(--card); color: var(--text); box-shadow: 0 20px 60px #0008; text-align: center;
+}
+.permission-dialog::backdrop { background: #0a0f1fb3; }
+.permission-dialog h3 { margin: 6px 0 8px; font-size: 1.1rem; }
+.permission-dialog p { margin: 0 0 16px; color: var(--muted); font-size: 0.92rem; }
+.perm-icon { width: 44px; height: 44px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
+.perm-actions { justify-content: center; }
+.perm-actions button { flex: 1; }
+
+/* ================= Getting-started guide ================= */
+.guide { display: grid; gap: 8px; margin-bottom: 0; padding: 18px 20px; }
+.guide[hidden] { display: none; }
+.guide-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.guide-kicker { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.guide-head .link { font-size: 0.85rem; }
+.guide h2 { margin: 2px 0 0; font-size: 1.2rem; }
+.guide p { margin: 0; }
+.guide-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 2px 0 4px; padding: 0; list-style: none; }
+.guide-progress li { height: 5px; border-radius: 999px; background: var(--border); }
+.guide-progress li.done { background: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.guide-progress li.current { background: var(--accent); }
+.guide-actions { margin-top: 6px; }
+.guide-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* The part of the page the current step is about */
+.guide-focus { outline: 3px solid var(--accent); outline-offset: 6px; border-radius: 12px; animation: guide-pulse 1.8s ease-in-out 3; }
+@keyframes guide-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .guide-focus { animation: none; } }

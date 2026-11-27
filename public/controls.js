@@ -360,43 +360,39 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- Grid / House view ----------
-// House view: House A ("Option A · Classic Colonial"). The 25 lights run along its roof edges,
-// in the drawing's own 1000 x 640 coordinates: the main eaves and up and over the center gable,
-// then the garage eave. Lights are shared between the two edges by length, evenly spaced on each.
+// House view, Brick Home (default): House A ("Option A · Classic Colonial") from the Light
+// Preview Houses canvas. The 25 lights run along its roof edges, in the drawing's own 1000 x 640
+// coordinates: the main eaves and up and over the center gable, then the garage eave.
+// House view, My House: the user's photo, with the lights along the lines they marked on it in
+// Settings (points from 0 to 1 across and down the photo).
 const HOUSE_W = 1000;
 const HOUSE_H = 640;
 const ROOFLINES = [
   [[162, 268], [258, 268], [278.5, 260.4], [403, 121.7], [527.8, 267.7], [647.6, 268]], // main house
   [[644, 370], [884, 370]],                                                                // garage
 ];
-const lineLength = (line) => line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);
+const previewPhoto = $('preview-photo');
 
-function pointsAlong(line, count) {
-  const segs = line.slice(1).map((p, i) => ({ a: line[i], b: p, len: Math.hypot(p[0] - line[i][0], p[1] - line[i][1]) }));
-  const total = segs.reduce((sum, sg) => sum + sg.len, 0);
-  return Array.from({ length: count }, (_, k) => {
-    let d = count === 1 ? total / 2 : (total * k) / (count - 1); // first and last light sit on the ends
-    let sg = null;
-    for (const x of segs) { if (d <= x.len) { sg = x; break; } d -= x.len; }
-    if (!sg) { sg = segs[segs.length - 1]; d = sg.len; } // rounding left us just past the end: use the end
-    const t = sg.len ? Math.min(1, d / sg.len) : 0;
-    return [sg.a[0] + (sg.b[0] - sg.a[0]) * t, sg.a[1] + (sg.b[1] - sg.a[1]) * t];
+function placeHouseLights(house) {
+  const mine = house && house.type === 'mine' && house.photoUrl && house.lines.length;
+  const points = mine
+    ? HouseGeo.distribute(house.lines, GRID).map(([x, y]) => [x * 100, y * 100])
+    : HouseGeo.distribute(ROOFLINES, GRID).map(([x, y]) => [(x / HOUSE_W) * 100, (y / HOUSE_H) * 100]);
+  els.preview.querySelectorAll('.bulb').forEach((el, i) => {
+    const [x, y] = points[i] || points[points.length - 1];
+    el.style.setProperty('--hx', `${x}%`);
+    el.style.setProperty('--hy', `${y}%`);
   });
+  els.preview.classList.toggle('photo', Boolean(mine));
+  previewPhoto.hidden = !mine;
+  if (mine) {
+    previewPhoto.onload = () => els.preview.style.setProperty('--photo-ratio', `${previewPhoto.naturalWidth} / ${previewPhoto.naturalHeight}`);
+    if (previewPhoto.getAttribute('src') !== house.photoUrl) previewPhoto.src = house.photoUrl;
+    else if (previewPhoto.complete) previewPhoto.onload();
+  }
 }
-
-function housePoints(count) {
-  const lens = ROOFLINES.map(lineLength);
-  const total = lens.reduce((a, b) => a + b, 0);
-  const counts = lens.map((l) => Math.round((count * l) / total));
-  counts[0] += count - counts.reduce((a, b) => a + b, 0); // make them add up to exactly `count`
-  return ROOFLINES.flatMap((line, i) => pointsAlong(line, counts[i]));
-}
-
-housePoints(GRID).forEach(([x, y], i) => {
-  const el = els.preview.querySelectorAll('.bulb')[i];
-  el.style.setProperty('--hx', `${(x / HOUSE_W) * 100}%`);
-  el.style.setProperty('--hy', `${(y / HOUSE_H) * 100}%`);
-});
+placeHouseLights(null);
+App.onHouseChanged(placeHouseLights);
 
 function setView(view) {
   els.preview.classList.toggle('house', view === 'house');

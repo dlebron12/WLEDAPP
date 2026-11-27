@@ -44,6 +44,10 @@ const App = {
     api('/api/me/selected-device', { method: 'PUT', body: { deviceId: id } }).catch(() => {});
     this.selectionListeners.forEach((fn) => fn(id, from));
   },
+  // The house shown in the preview changed (Settings → House type).
+  houseListeners: [],
+  onHouseChanged(fn) { this.houseListeners.push(fn); },
+  houseChanged() { this.houseListeners.forEach((fn) => fn(this.me.house)); },
   settingsListeners: [],
   onSettingsChanged(fn) { this.settingsListeners.push(fn); },
   settingsChanged() { this.settingsListeners.forEach((fn) => fn()); },
@@ -90,7 +94,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   $('settings-username').textContent = App.me.username;
   window.Theme.set(App.me.theme); // the account's choice wins over what this device remembered
   App.settingsChanged();
+  App.houseChanged();
   await App.reloadDevices();
-  // Open the tab from the URL, or Setup when there's nothing to control yet.
-  showTab(location.hash.slice(1) || (App.devices.length ? 'dashboard' : 'setup'));
+  // Open the getting-started guide's tab, else the tab from the URL, else Setup when there's
+  // nothing to control yet.
+  showTab(App.guideTab?.() || location.hash.slice(1) || (App.devices.length ? 'dashboard' : 'setup'));
 });
