@@ -1,6 +1,7 @@
 /* Theme: NAVYLUXE Option C, "Gold Statement" (design/theme-options/option-c.css).
    Palette: #1a1a2e darkest navy, #16213e dark navy, #0f3460 blue, #efc07b gold, #ffffff white. */
 :root {
+  color-scheme: light;
   --bg: #fbf7f0;          /* cream */
   --card: #ffffff;
   --text: #1a1a2e;
@@ -15,8 +16,9 @@
   --gold: #efc07b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* dark mode */
+:root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #1a1a2e;
     --card: #16213e;
     --text: #ffffff;
@@ -26,7 +28,6 @@
     --accent-text: #1a1a2e;
     --error: #ff8a80;
   }
-}
 
 * { box-sizing: border-box; }
 
@@ -124,9 +125,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 
 /* ---------- App shell (signed-in pages) ---------- */
 :root { --panel: #fdf9f2; --ok: #1f7a46; }
-@media (prefers-color-scheme: dark) {
-  :root { --panel: #1a1a2e; --ok: #8fd3a5; }
-}
+:root[data-theme="dark"] { --panel: #1a1a2e; --ok: #8fd3a5; }
 
 body.app { display: block; place-items: normal; padding: 0; }
 
@@ -205,7 +204,7 @@ button.link {
 .status.error { color: var(--error); }
 .status.ok { color: var(--ok); }
 .status.warn { color: #b26a00; }
-@media (prefers-color-scheme: dark) { .status.warn { color: #ffb84d; } }
+:where(:root[data-theme="dark"]) .status.warn { color: #ffb84d; }
 
 /* Live preview */
 .preview {
@@ -318,7 +317,7 @@ button.link {
 .setup-state { font-size: 0.85rem; }
 .setup-state.ok { color: var(--ok); }
 .setup-state.todo { color: #b26a00; }
-@media (prefers-color-scheme: dark) { .result.warn, .setup-state.todo { color: #ffb84d; border-color: #ffb84d; } }
+:where(:root[data-theme="dark"]) .result.warn, :where(:root[data-theme="dark"]) .setup-state.todo { color: #ffb84d; border-color: #ffb84d; }
 input[type="file"] { max-width: 100%; font-size: 0.85rem; }
 .help-list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 0.88rem; color: var(--muted); }
 .help-list[hidden] { display: none; }
@@ -411,15 +410,14 @@ input[type="file"] { max-width: 100%; font-size: 0.85rem; }
 .tab.active { border-bottom-color: var(--gold); border-bottom-width: 3px; }
 /* Gold text is too faint on white, so links stay navy blue in light mode. */
 button.link { color: var(--blue); }
-@media (prefers-color-scheme: dark) {
-  button.link { color: var(--gold); }
-  .card { border: 1px solid rgba(239, 192, 123, 0.45); border-top: 4px solid var(--gold); }
-  .topbar { background: var(--navy-2); border-bottom: 2px solid var(--gold); }
-  .topbar .tab { color: #b9c0d4; }
-  .topbar .tab.active { color: var(--gold); }
-  .topbar .account, .topbar .account .link { color: #e9e4d8; }
-  input, select { background: var(--navy); }
-}
+/* dark mode */
+:where(:root[data-theme="dark"]) button.link { color: var(--gold); }
+:where(:root[data-theme="dark"]) .card { border: 1px solid rgba(239, 192, 123, 0.45); border-top: 4px solid var(--gold); }
+:where(:root[data-theme="dark"]) .topbar { background: var(--navy-2); border-bottom: 2px solid var(--gold); }
+:where(:root[data-theme="dark"]) .topbar .tab { color: #b9c0d4; }
+:where(:root[data-theme="dark"]) .topbar .tab.active { color: var(--gold); }
+:where(:root[data-theme="dark"]) .topbar .account, :where(:root[data-theme="dark"]) .topbar .account .link { color: #e9e4d8; }
+:where(:root[data-theme="dark"]) input, :where(:root[data-theme="dark"]) select { background: var(--navy); }
 
 /* ================= Dashboard ================= */
 #dash-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -485,7 +483,7 @@ button.link { color: var(--blue); }
 #schedule-form :disabled { opacity: 0.55; cursor: not-allowed; }
 .schedule-summary { margin: 0; font-weight: 600; }
 #schedule-tz-note.warn { color: #b26a00; }
-@media (prefers-color-scheme: dark) { #schedule-tz-note.warn { color: #ffb84d; } }
+:where(:root[data-theme="dark"]) #schedule-tz-note.warn { color: #ffb84d; }
 
 /* Phones: three tabs, the logo and Sign out on one line (after the logo rules so these win) */
 @media (max-width: 480px) {
@@ -528,8 +526,34 @@ button.link { color: var(--blue); }
 .brightness-slider:focus { outline: none; }
 .brightness-slider:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--text); outline-offset: 2px; }
 .brightness-slider:focus-visible::-moz-range-thumb { outline: 3px solid var(--text); outline-offset: 2px; }
-@media (prefers-color-scheme: dark) {
-  .brightness-slider { --empty: #2a3352; }
-  .brightness-slider::-webkit-slider-runnable-track { border-color: #ffffff1f; }
-  .brightness-slider::-moz-range-track { border-color: #ffffff1f; }
+/* dark mode */
+:where(:root[data-theme="dark"]) .brightness-slider { --empty: #2a3352; }
+:where(:root[data-theme="dark"]) .brightness-slider::-webkit-slider-runnable-track { border-color: #ffffff1f; }
+:where(:root[data-theme="dark"]) .brightness-slider::-moz-range-track { border-color: #ffffff1f; }
+
+/* ================= Settings ================= */
+.settings-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.settings-body h3 { margin: 0; font-size: 1.1rem; }
+.theme-choice { display: grid; grid-template-columns: repeat(3, 1fr); }
+.theme-choice button { padding: 10px 6px; }
+#tz-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#tz-form select { width: 100%; min-width: 0; }
+#tz-form select:disabled { opacity: 0.55; }
+.choice { display: flex; align-items: flex-start; gap: 10px; color: var(--text); font-size: 0.95rem; cursor: pointer; }
+.choice input { width: 18px; height: 18px; margin: 2px 0 0; padding: 0; accent-color: var(--accent); flex: none; }
+.choice strong { font-weight: 600; }
+.tz-results { margin: 0; display: grid; gap: 4px; font-size: 0.9rem; }
+.tz-results li.ok { color: var(--ok); }
+.tz-results li.error { color: var(--error); }
+#tz-status:empty, .tz-results:empty { display: none; }
+#tz-status { margin: 0; }
+#settings-tz-note.warn { color: #b26a00; }
+:where(:root[data-theme="dark"]) #settings-tz-note.warn { color: #ffb84d; }
+.account-line { margin: 0; }
+.tz-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-weight: 600; }
+.tz-line .link { font-weight: 400; font-size: 0.9rem; }
+
+/* Phones: Sign out moves to the Settings tab so four tabs fit in the header */
+@media (max-width: 480px) {
+  .topbar .account { display: none; }
 }

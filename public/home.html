@@ -6,6 +6,7 @@
   <title>Light Ops</title>
   <link rel="icon" type="image/png" href="/img/logo-mark.png">
   <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
 </head>
 <body class="app">
   <header class="topbar">
@@ -17,6 +18,7 @@
       <button class="tab" role="tab" data-tab="dashboard" aria-controls="tab-dashboard">Dashboard</button>
       <button class="tab" role="tab" data-tab="controls" aria-controls="tab-controls">Controls</button>
       <button class="tab" role="tab" data-tab="setup" aria-controls="tab-setup">Setup</button>
+      <button class="tab" role="tab" data-tab="settings" aria-controls="tab-settings">Settings</button>
     </nav>
     <div class="account">
       <span id="username">…</span>
@@ -77,8 +79,9 @@
             <div class="days" role="group" aria-labelledby="days-label" id="schedule-days"></div>
           </div>
           <div class="field">
-            <label for="schedule-tz">Time zone</label>
-            <select id="schedule-tz"></select>
+            <span class="label">Time zone</span>
+            <p class="tz-line"><span id="schedule-tz-name"></span>
+              <button type="button" class="link" data-goto="settings">Change in Settings</button></p>
             <p class="hint" id="schedule-tz-note"></p>
           </div>
           <p class="schedule-summary" id="schedule-summary"></p>
@@ -87,6 +90,46 @@
             <button type="submit" class="primary inline" id="schedule-save">Save schedule</button>
           </div>
         </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= Settings ================= -->
+  <main class="card wide" id="tab-settings" role="tabpanel" hidden>
+    <h2>Settings</h2>
+    <div class="settings-body">
+      <section class="dash-panel" aria-labelledby="appearance-title">
+        <h3 id="appearance-title">Appearance</h3>
+        <div class="segmented theme-choice" role="group" aria-labelledby="appearance-title">
+          <button type="button" data-theme-choice="auto" aria-pressed="true">Automatic</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </div>
+        <p class="hint" id="theme-note"></p>
+      </section>
+
+      <section class="dash-panel" aria-labelledby="tz-title">
+        <h3 id="tz-title">Time zone</h3>
+        <p class="hint">Used for light schedules. The controllers keep their own clocks in this time zone.</p>
+        <form id="tz-form" novalidate>
+          <label class="choice"><input type="radio" name="tz-mode" value="auto" checked>
+            <span>Automatic: this device's time zone <strong id="tz-device"></strong></span></label>
+          <label class="choice"><input type="radio" name="tz-mode" value="manual">
+            <span>Choose a time zone</span></label>
+          <select id="settings-tz" aria-label="Time zone"></select>
+          <p class="hint" id="settings-tz-note"></p>
+          <p class="status" id="tz-status" role="status"></p>
+          <ul id="tz-results" class="plain-list tz-results"></ul>
+          <div class="row">
+            <button type="submit" class="primary inline" id="tz-save">Save time zone</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="dash-panel" aria-labelledby="account-title">
+        <h3 id="account-title">Account</h3>
+        <p class="account-line">Signed in as <strong id="settings-username"></strong></p>
+        <div class="row"><button type="button" id="settings-logout" class="secondary inline">Sign out</button></div>
       </section>
     </div>
   </main>
@@ -273,5 +316,6 @@
   <script src="/setup.js"></script>
   <script src="/controls.js"></script>
   <script src="/dashboard.js"></script>
+  <script src="/settings.js"></script>
 </body>
 </html>

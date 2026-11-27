@@ -21,6 +21,10 @@ function stripSummary(d) {
   return `${plural(d.stripCount, 'strip')}${sum} = ${fmt(d.totalLights)} lights`;
 }
 
+// This phone's or computer's time zone, e.g. "America/New_York".
+const deviceZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
+const zoneName = (z) => z.replace(/_/g, ' ');
+
 // The signed-in user's controllers. Tabs subscribe with App.onDevicesChanged.
 const App = {
   me: null,
@@ -44,6 +48,11 @@ const App = {
     api('/api/me/selected-device', { method: 'PUT', body: { deviceId: id } }).catch(() => {});
     this.selectionListeners.forEach((fn) => fn(id, from));
   },
+  // The account's time zone (Settings), or this device's when it's set to Automatic.
+  timeZone() { return this.me.timeZone || deviceZone; },
+  settingsListeners: [],
+  onSettingsChanged(fn) { this.settingsListeners.push(fn); },
+  settingsChanged() { this.settingsListeners.forEach((fn) => fn()); },
   async reloadDevices() {
     this.devices = await api('/api/devices');
     this.listeners.forEach((fn) => fn(this.devices));
@@ -53,7 +62,7 @@ const App = {
 
 // ---------- Tabs ----------
 function showTab(name) {
-  if (!['dashboard', 'controls', 'setup'].includes(name)) name = 'dashboard';
+  if (!['dashboard', 'controls', 'setup', 'settings'].includes(name)) name = 'dashboard';
   document.querySelectorAll('[data-tab]').forEach((t) => {
     const active = t.dataset.tab === name;
     t.classList.toggle('active', active);
@@ -62,6 +71,7 @@ function showTab(name) {
   $('tab-dashboard').hidden = name !== 'dashboard';
   $('tab-controls').hidden = name !== 'controls';
   $('tab-setup').hidden = name !== 'setup';
+  $('tab-settings').hidden = name !== 'settings';
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   tabListeners.forEach((fn) => fn(name));
 }
@@ -71,16 +81,21 @@ document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('clic
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
 // ---------- Account ----------
-$('logout').addEventListener('click', async () => {
+async function signOut() {
   await fetch('/api/logout', { method: 'POST' });
   window.location.href = '/';
-});
+}
+$('logout').addEventListener('click', signOut);
+$('settings-logout').addEventListener('click', signOut);
 
 // ---------- Start ----------
 // DOMContentLoaded fires after all the scripts have run, so every tab has subscribed by then.
 window.addEventListener('DOMContentLoaded', async () => {
   App.me = await api('/api/me');
   $('username').textContent = App.me.username;
+  $('settings-username').textContent = App.me.username;
+  window.Theme.set(App.me.theme); // the account's choice wins over what this device remembered
+  App.settingsChanged();
   await App.reloadDevices();
   // Open the tab from the URL, or Setup when there's nothing to control yet.
   showTab(location.hash.slice(1) || (App.devices.length ? 'dashboard' : 'setup'));

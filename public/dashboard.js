@@ -8,7 +8,7 @@ const dash = {
   power: $('power'), powerState: $('power-state'),
   powerStatus: $('power-status'), clock: $('dash-clock'),
   enabled: $('schedule-enabled'), start: $('schedule-start'), end: $('schedule-end'),
-  days: $('schedule-days'), tz: $('schedule-tz'), tzNote: $('schedule-tz-note'),
+  days: $('schedule-days'), tzName: $('schedule-tz-name'), tzNote: $('schedule-tz-note'),
   summary: $('schedule-summary'), status: $('schedule-status'), save: $('schedule-save'),
 };
 
@@ -127,7 +127,6 @@ setInterval(() => {
 tabListeners.push((name) => { if (name === 'dashboard' && dashDevice()) refreshStatus(); });
 
 // ---------- Schedule ----------
-const detectedZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
 
 // Day buttons, Monday first (bit 0 = Monday … bit 6 = Sunday, as on the controller).
 DAY_NAMES.forEach((name, i) => {
@@ -147,24 +146,13 @@ function setDays(days) {
   for (const b of dash.days.children) b.setAttribute('aria-pressed', String(Boolean(days & Number(b.dataset.bit))));
 }
 
-// Time zone list: every zone the browser knows, with this phone's zone first.
-function fillZones(selected) {
-  let zones = [];
-  try { zones = Intl.supportedValuesOf('timeZone'); } catch { /* older browsers: just the detected / saved zones */ }
-  const list = [...new Set([detectedZone, selected, ...zones].filter(Boolean))];
-  dash.tz.innerHTML = '';
-  for (const z of list) {
-    const label = z.replace(/_/g, ' ') + (z === detectedZone ? ' (this device)' : '');
-    dash.tz.add(new Option(label, z));
-  }
-  dash.tz.value = selected || detectedZone;
-}
-
+// The schedule uses the account's time zone (Settings tab).
 async function describeZone() {
-  const name = dash.tz.value;
+  const name = App.timeZone();
+  dash.tzName.textContent = zoneName(name) + (App.me.timeZone ? '' : ' (this device)');
   try {
     const z = await api(`/api/devices/time-zone?name=${encodeURIComponent(name)}`);
-    if (dash.tz.value !== name) return;
+    if (App.timeZone() !== name) return;
     dash.tzNote.textContent = `Controller clock: ${z.label}.`;
     dash.tzNote.classList.toggle('warn', !z.exact);
   } catch { dash.tzNote.textContent = ''; }
@@ -194,11 +182,11 @@ function updateSummary() {
 
 let savedSchedule = null; // JSON of the schedule as last loaded/saved
 const currentSchedule = () => ({
-  enabled: dash.enabled.checked, start: dash.start.value, end: dash.end.value, days: getDays(), timeZone: dash.tz.value,
+  enabled: dash.enabled.checked, start: dash.start.value, end: dash.end.value, days: getDays(), timeZone: App.timeZone(),
 });
 function scheduleChanged() {
   updateSummary();
-  const fields = [dash.start, dash.end, dash.tz, ...dash.days.children];
+  const fields = [dash.start, dash.end, ...dash.days.children];
   fields.forEach((f) => { f.disabled = !dash.enabled.checked; });
   if (savedSchedule && JSON.stringify(currentSchedule()) !== savedSchedule) {
     setText(dash.status, 'Unsaved changes: tap Save schedule to send them to the controller.');
@@ -215,17 +203,19 @@ async function loadSchedule() {
   dash.start.value = s?.start || '18:00';
   dash.end.value = s?.end || '23:00';
   setDays(s?.days ?? EVERY_DAY);
-  fillZones(s?.timeZone || detectedZone);
-  savedSchedule = JSON.stringify(currentSchedule());
+  savedSchedule = JSON.stringify({ ...currentSchedule(), timeZone: s?.timeZone || App.timeZone() });
   scheduleChanged();
   describeZone();
-  if (s && !s.syncedAt) setText(dash.status, 'Saved in the app but not on the controller yet: tap Save schedule.', 'warn');
+  if (s && s.timeZone !== App.timeZone()) {
+    setText(dash.status, `This schedule uses ${zoneName(s.timeZone)}. Tap Save schedule to switch it to ${zoneName(App.timeZone())}.`, 'warn');
+  } else if (s && !s.syncedAt) setText(dash.status, 'Saved in the app but not on the controller yet: tap Save schedule.', 'warn');
   else if (s?.enabled) setText(dash.status, 'The controller is running this schedule.', 'ok');
 }
 
 [dash.enabled, dash.start, dash.end].forEach((el) => el.addEventListener('input', scheduleChanged));
 dash.enabled.addEventListener('change', scheduleChanged);
-dash.tz.addEventListener('change', () => { scheduleChanged(); describeZone(); });
+// The time zone changed in Settings (schedules may have been re-sent): show the current state.
+App.onSettingsChanged(() => { if (dashDevice()) loadSchedule(); });
 
 $('schedule-form').addEventListener('submit', async (e) => {
   e.preventDefault();

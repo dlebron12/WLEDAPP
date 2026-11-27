@@ -110,6 +110,12 @@ const MIGRATIONS = [
     updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
   );
   `,
+
+  // 6: Settings tab: light / dark appearance and the account's time zone.
+  `
+  ALTER TABLE users ADD COLUMN theme     TEXT NOT NULL DEFAULT 'auto'; -- 'auto' (follow the device), 'light' or 'dark'
+  ALTER TABLE users ADD COLUMN time_zone TEXT;                         -- e.g. 'America/New_York'; NULL = the device's own
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -167,7 +173,8 @@ const saveDevice = db.transaction(({ id, userId, name, host, mdns, mac, stripLen
 module.exports = {
   db,
   findUserByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
-  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id FROM users WHERE id = ?'),
+  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id, theme, time_zone FROM users WHERE id = ?'),
+  saveUserSettings: db.prepare('UPDATE users SET theme = ?, time_zone = ? WHERE id = ?'),
   setSelectedDevice: db.prepare('UPDATE users SET selected_device_id = ? WHERE id = ?'),
   insertUser: db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)'),
   insertSession: db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)'),
@@ -194,6 +201,10 @@ module.exports = {
       end_time = excluded.end_time, days = excluded.days, time_zone = excluded.time_zone,
       synced_at = NULL, updated_at = excluded.updated_at
   `),
+  listSchedules: db.prepare(`
+    SELECT s.* FROM schedules s JOIN devices d ON d.id = s.device_id WHERE d.user_id = ? ORDER BY d.name COLLATE NOCASE
+  `),
+  setScheduleZone: db.prepare('UPDATE schedules SET time_zone = ?, synced_at = NULL WHERE device_id = ?'),
   markScheduleSynced: db.prepare("UPDATE schedules SET synced_at = datetime('now') WHERE device_id = ?"),
 
   saveStripSettings: db.prepare(
