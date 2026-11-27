@@ -10,9 +10,8 @@
 </head>
 <body class="app">
   <header class="topbar">
-    <a class="brand-lockup" href="#dashboard" aria-label="Light Ops">
-      <img src="/img/logo-mark.png" alt="" width="233" height="96" class="mark">
-      <img src="/img/logo-wordmark.png" alt="Light Ops" width="358" height="52" class="wordmark">
+    <a class="brand-lockup" href="#dashboard">
+      <img src="/img/logo-header.webp" alt="Light Ops Permanent Lighting" width="435" height="100" class="logo-text">
     </a>
     <nav class="tabs nav" role="tablist">
       <button class="tab" role="tab" data-tab="dashboard" aria-controls="tab-dashboard">Dashboard</button>
@@ -79,9 +78,8 @@
             <div class="days" role="group" aria-labelledby="days-label" id="schedule-days"></div>
           </div>
           <div class="field">
-            <span class="label">Time zone</span>
-            <p class="tz-line"><span id="schedule-tz-name"></span>
-              <button type="button" class="link" data-goto="settings">Change in Settings</button></p>
+            <label for="schedule-tz">Time zone</label>
+            <select id="schedule-tz"></select>
             <p class="hint" id="schedule-tz-note"></p>
           </div>
           <p class="schedule-summary" id="schedule-summary"></p>
@@ -110,24 +108,6 @@
         <div class="row">
           <button type="button" class="primary inline" id="theme-apply" disabled>Apply</button>
         </div>
-      </section>
-
-      <section class="dash-panel" aria-labelledby="tz-title">
-        <h3 id="tz-title">Time zone</h3>
-        <p class="hint">Used for light schedules. The controllers keep their own clocks in this time zone.</p>
-        <form id="tz-form" novalidate>
-          <label class="choice"><input type="radio" name="tz-mode" value="auto" checked>
-            <span>Automatic: this device's time zone <strong id="tz-device"></strong></span></label>
-          <label class="choice"><input type="radio" name="tz-mode" value="manual">
-            <span>Choose a time zone</span></label>
-          <select id="settings-tz" aria-label="Time zone"></select>
-          <p class="hint" id="settings-tz-note"></p>
-          <p class="status" id="tz-status" role="status"></p>
-          <ul id="tz-results" class="plain-list tz-results"></ul>
-          <div class="row">
-            <button type="submit" class="primary inline" id="tz-save">Save time zone</button>
-          </div>
-        </form>
       </section>
 
       <section class="dash-panel" aria-labelledby="account-title">

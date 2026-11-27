@@ -303,9 +303,7 @@ button.link {
 .brand-logo { margin: -8px 0 20px; text-align: center; line-height: 0; }
 .brand-logo img { width: 100%; max-width: 260px; height: auto; }
 .brand-lockup { display: flex; align-items: center; gap: 10px; padding: 8px 0; line-height: 0; text-decoration: none; }
-.brand-lockup .mark { height: 40px; width: auto; }
-.brand-lockup .wordmark { height: 22px; width: auto; }
-@media (max-width: 480px) { .brand-lockup .wordmark { display: none; } }
+.brand-lockup .logo-text { display: block; height: 40px; width: auto; }
 
 /* Set up controller */
 .plain-list { margin: 4px 0 0; padding-left: 1.2em; font-size: 0.9rem; display: grid; gap: 2px; }
@@ -485,16 +483,14 @@ button.link { color: var(--blue); }
 #schedule-tz-note.warn { color: #b26a00; }
 :where(:root[data-theme="dark"]) #schedule-tz-note.warn { color: #ffb84d; }
 
-/* Phones: three tabs, the logo and Sign out on one line (after the logo rules so these win) */
+/* Phones: the logo on its own centered row, the tabs across the full width below it
+   (after the logo rules so these win). Sign out is on the Settings tab. */
 @media (max-width: 480px) {
-  .topbar { gap: 6px; padding: 0 10px; }
-  .brand-lockup .mark { height: 32px; }
-  .tabs.nav { min-width: 0; }
-  .tabs.nav .tab { padding: 16px 6px 14px; font-size: 0.9rem; }
-  .account { flex: none; margin-left: 4px; font-size: 0.85rem; }
-}
-@media (max-width: 360px) {
-  .brand-lockup { display: none; } /* not enough room for the logo next to three tabs and Sign out */
+  .topbar { flex-wrap: wrap; gap: 0; padding: 0 8px; }
+  .brand-lockup { flex: 1 0 100%; justify-content: center; padding: 10px 0 2px; }
+  .brand-lockup .logo-text { height: 34px; }
+  .tabs.nav { flex: 1 0 100%; min-width: 0; justify-content: space-around; }
+  .tabs.nav .tab { padding: 12px 6px 10px; font-size: 0.92rem; }
 }
 
 /* Brightness: a yellow that gets brighter as brightness goes up (colors set by paintBrightness in controls.js) */
@@ -536,23 +532,9 @@ button.link { color: var(--blue); }
 .settings-body h3 { margin: 0; font-size: 1.1rem; }
 .theme-choice { display: grid; grid-template-columns: repeat(3, 1fr); }
 .theme-choice button { padding: 10px 6px; }
-#tz-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-#tz-form select { width: 100%; min-width: 0; }
-#tz-form select:disabled { opacity: 0.55; }
-.choice { display: flex; align-items: flex-start; gap: 10px; color: var(--text); font-size: 0.95rem; cursor: pointer; }
-.choice input { width: 18px; height: 18px; margin: 2px 0 0; padding: 0; accent-color: var(--accent); flex: none; }
-.choice strong { font-weight: 600; }
-.tz-results { margin: 0; display: grid; gap: 4px; font-size: 0.9rem; }
-.tz-results li.ok { color: var(--ok); }
-.tz-results li.error { color: var(--error); }
-#tz-status:empty, .tz-results:empty, #theme-status:empty { display: none; }
+#theme-status:empty { display: none; }
 #theme-status { margin: 0; }
-#tz-status { margin: 0; }
-#settings-tz-note.warn { color: #b26a00; }
-:where(:root[data-theme="dark"]) #settings-tz-note.warn { color: #ffb84d; }
 .account-line { margin: 0; }
-.tz-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-weight: 600; }
-.tz-line .link { font-weight: 400; font-size: 0.9rem; }
 
 /* Phones: Sign out moves to the Settings tab so four tabs fit in the header */
 @media (max-width: 480px) {

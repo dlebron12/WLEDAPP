@@ -21,10 +21,6 @@ function stripSummary(d) {
   return `${plural(d.stripCount, 'strip')}${sum} = ${fmt(d.totalLights)} lights`;
 }
 
-// This phone's or computer's time zone, e.g. "America/New_York".
-const deviceZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
-const zoneName = (z) => z.replace(/_/g, ' ');
-
 // The signed-in user's controllers. Tabs subscribe with App.onDevicesChanged.
 const App = {
   me: null,
@@ -48,8 +44,6 @@ const App = {
     api('/api/me/selected-device', { method: 'PUT', body: { deviceId: id } }).catch(() => {});
     this.selectionListeners.forEach((fn) => fn(id, from));
   },
-  // The account's time zone (Settings), or this device's when it's set to Automatic.
-  timeZone() { return this.me.timeZone || deviceZone; },
   settingsListeners: [],
   onSettingsChanged(fn) { this.settingsListeners.push(fn); },
   settingsChanged() { this.settingsListeners.forEach((fn) => fn()); },

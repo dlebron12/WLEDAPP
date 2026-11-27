@@ -3,7 +3,6 @@ const express = require('express');
 const q = require('./db');
 const auth = require('./auth');
 const devices = require('./devices');
-const timezones = require('./timezones');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -66,26 +65,18 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/api/me', (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
-  const { id, username, created_at: createdAt, selected_device_id: selectedDeviceId, theme, time_zone: timeZone } = req.user;
-  res.json({ id, username, createdAt, selectedDeviceId, theme, timeZone });
+  const { id, username, created_at: createdAt, selected_device_id: selectedDeviceId, theme } = req.user;
+  res.json({ id, username, createdAt, selectedDeviceId, theme });
 });
 
-// Settings tab. Send theme, or timeZone (null = use the device's own time zone; deviceZone is
-// that zone, from the browser), or both. A time zone change moves enabled schedules to the new
-// zone and re-sends them to their controllers; the response lists how each went.
+// Settings tab: appearance. 'auto' follows the device's light / dark setting.
 const THEMES = ['auto', 'light', 'dark'];
-app.put('/api/me/settings', async (req, res) => {
+app.put('/api/me/settings', (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
-  const body = req.body || {};
-  const theme = 'theme' in body ? body.theme : req.user.theme;
-  const changingZone = 'timeZone' in body;
-  const timeZone = changingZone ? body.timeZone : req.user.time_zone;
+  const theme = req.body?.theme;
   if (!THEMES.includes(theme)) return res.status(400).json({ error: 'Choose Automatic, Light or Dark.' });
-  if (timeZone !== null && !timezones.isValidZone(timeZone)) return res.status(400).json({ error: 'Choose a time zone.' });
-  if (changingZone && !timezones.isValidZone(body.deviceZone)) return res.status(400).json({ error: 'This device\'s time zone is missing.' });
-  q.saveUserSettings.run(theme, timeZone, req.user.id);
-  const schedules = changingZone ? await devices.resyncSchedules(req.user.id, timeZone || body.deviceZone) : [];
-  res.json({ theme, timeZone, schedules });
+  q.saveUserSettings.run(theme, req.user.id);
+  res.json({ theme });
 });
 
 // Remembers which controller the user picked on the Controls tab.

@@ -5,10 +5,9 @@ Light Ops Permanent Lighting's web app for controlling WLED light controllers on
 - **Sign in / create account**
 - **Dashboard tab**: the controller in use (shared with Controls) with its status (online, firmware,
   Wi-Fi signal, its clock), an **On/Off** button, and a **Schedule**: lights-on and lights-off times,
-  days of the week, in the account's time zone (Settings). See "Schedules" below.
+  days of the week, and the time zone (detected from the phone). See "Schedules" below.
 - **Settings tab**: **Appearance** (Automatic, following the phone or computer, or always Light or always
-  Dark: Option C's light and dark versions), the account's **Time zone** (Automatic from the device, or one
-  you choose; saving it re-sends active schedules to their controllers), and **Sign out** (on phones,
+  Dark: Option C's light and dark versions; tap a choice, then **Apply**) and **Sign out** (on phones,
   Sign out is only here).
 - **Setup tab**: find WLED controllers on the network (no IP address needed) and add them, or add one
   by IP address; edit each controller's strips (lights per strip), update its address, remove it, or
@@ -121,7 +120,7 @@ phone back to the home Wi-Fi afterwards.
 | POST   | `/api/devices/:id/power` | `{ on: true\|false }` | Turn the lights on or off |
 | GET    | `/api/devices/:id/schedule` |               | The saved schedule (or `null`) |
 | PUT    | `/api/devices/:id/schedule` | `{ enabled, start: "HH:MM", end: "HH:MM", days, timeZone }` | Save the schedule and write it to the controller |
-| PUT    | `/api/me/settings` | `{ theme: "auto"\|"light"\|"dark" }` and/or `{ timeZone: "America/New_York"\|null, deviceZone }` | Save Settings (a time zone change re-sends schedules) |
+| PUT    | `/api/me/settings` | `{ theme: "auto"\|"light"\|"dark" }` | Save the appearance |
 | GET    | `/api/devices/time-zone` | `?name=America/New_York` | How the controller's clock is set for a time zone |
 
 `:strip` is a strip number (1, 2, …) or `all`.
@@ -157,7 +156,7 @@ Rules: usernames are 3–32 characters (letters, numbers, `_ . -`) and unique re
 
 ## Database schema
 - `users`: `id`, `username`, `password_hash`, `created_at`, `selected_device_id` (last controller picked on Controls),
-  `theme` (`auto`, `light` or `dark`), `time_zone` (empty = the device's own)
+  `theme` (`auto`, `light` or `dark`)
 - `sessions`: `token`, `user_id`, `expires_at` (7-day sign-in sessions, stored in a cookie)
 - `devices`: `id`, `user_id`, `name`, `host` (controller IP), `mdns` (`.local` name), `mac`, `created_at`,
   `configured_at` / `configured_lengths` (last Set up controller, and the strips it wrote)

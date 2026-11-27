@@ -277,27 +277,4 @@ router.post('/:id/setup', async (req, res) => {
   }
 });
 
-// Settings changed the time zone: move each enabled schedule that uses another zone to the new
-// one and send it to its controller. Returns [{ deviceId, name, ok, message }].
-router.resyncSchedules = async (userId, zone) => {
-  const results = [];
-  for (const row of q.listSchedules.all(userId)) {
-    if (row.time_zone === zone) continue;
-    q.setScheduleZone.run(zone, row.device_id);
-    const device = q.findDevice(row.device_id, userId);
-    if (!row.enabled) continue; // nothing on the controller to change; saved for next time
-    const s = { enabled: true, start: row.start_time, end: row.end_time, days: row.days, timeZone: zone };
-    try {
-      const { result } = await withController(device, (d) => schedule.syncSchedule(d, s));
-      if (result.verified) q.markScheduleSynced.run(device.id);
-      results.push({ deviceId: device.id, name: device.name, ok: result.verified,
-        message: result.verified ? 'schedule updated' : 'sent, but the controller didn\'t confirm it' });
-    } catch (e) {
-      results.push({ deviceId: device.id, name: device.name, ok: false,
-        message: `${controllerError(device, e, 'update')} Open the Dashboard and Save the schedule once it's reachable.` });
-    }
-  }
-  return results;
-};
-
 module.exports = router;
