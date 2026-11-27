@@ -545,7 +545,8 @@ button.link { color: var(--blue); }
 .tz-results { margin: 0; display: grid; gap: 4px; font-size: 0.9rem; }
 .tz-results li.ok { color: var(--ok); }
 .tz-results li.error { color: var(--error); }
-#tz-status:empty, .tz-results:empty { display: none; }
+#tz-status:empty, .tz-results:empty, #theme-status:empty { display: none; }
+#theme-status { margin: 0; }
 #tz-status { margin: 0; }
 #settings-tz-note.warn { color: #b26a00; }
 :where(:root[data-theme="dark"]) #settings-tz-note.warn { color: #ffb84d; }

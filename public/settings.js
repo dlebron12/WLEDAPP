@@ -17,26 +17,40 @@ const THEME_NOTES = {
   light: 'Always light.',
   dark: 'Always dark.',
 };
+// Tapping a choice only selects it; Apply switches the look and saves it to the account.
+let themeSelected = 'auto';
 function showTheme(choice) {
+  themeSelected = choice;
   for (const b of settingsEls.themeButtons) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === choice));
   settingsEls.themeNote.textContent = THEME_NOTES[choice];
+  const current = App.me.theme || 'auto';
+  $('theme-apply').disabled = choice === current;
+  setThemeStatus(choice === current ? '' : 'Tap Apply to use this appearance.');
+}
+function setThemeStatus(text, kind = '') {
+  $('theme-status').textContent = text;
+  $('theme-status').className = `status ${kind}`;
 }
 
 for (const b of settingsEls.themeButtons) {
-  b.addEventListener('click', async () => {
-    const choice = b.dataset.themeChoice;
-    const before = App.me.theme;
-    window.Theme.set(choice); // change it on screen straight away
-    showTheme(choice);
-    App.me.theme = choice;
-    try {
-      await saveTheme(choice);
-    } catch (e) {
-      window.Theme.set(before); showTheme(before); App.me.theme = before;
-      settingsEls.themeNote.textContent = e.message;
-    }
-  });
+  b.addEventListener('click', () => showTheme(b.dataset.themeChoice));
 }
+
+$('theme-apply').addEventListener('click', async () => {
+  const choice = themeSelected;
+  const apply = $('theme-apply');
+  apply.disabled = true;
+  try {
+    await saveTheme(choice);
+    App.me.theme = choice;
+    window.Theme.set(choice);
+    showTheme(choice);
+    setThemeStatus(`Applied: ${{ auto: 'Automatic', light: 'Light', dark: 'Dark' }[choice]}.`, 'ok');
+  } catch (e) {
+    apply.disabled = false;
+    setThemeStatus(e.message, 'error');
+  }
+});
 
 // ---------- Time zone ----------
 function fillZoneList() {
