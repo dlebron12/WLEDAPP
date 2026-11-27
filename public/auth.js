@@ -15,6 +15,9 @@ document.querySelectorAll('.tab').forEach((tab) => {
   });
 });
 
+// From the welcome page's Get Started button: open on Create account.
+if (location.hash === '#signup') document.querySelector('.tab[data-mode="signup"]').click();
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   message.textContent = '';

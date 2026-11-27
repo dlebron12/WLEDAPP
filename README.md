@@ -2,6 +2,8 @@
 
 Light Ops Permanent Lighting's web app for controlling WLED light controllers on a home network.
 
+- **Welcome page** (`/`): the logo, "Making Light Set-Up Easy since 2026" and **Get Started**, which opens
+  the sign-in page (`/signin`) on Create account ("I already have an account" opens it on Sign in).
 - **Sign in / create account**. A new account starts a **getting-started guide**: Setup (1. add your
   controller, 2. set it up), then Settings (3. appearance, 4. house type). It can be skipped, and
   restarted from Settings.

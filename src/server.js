@@ -16,7 +16,13 @@ app.use(express.json({ limit: '2mb' })); // presets files can be large
 app.use(auth.loadUser);
 
 // ---- Pages ----
+// Welcome page (logo, slogan, Get Started) → sign-in page → the app.
 app.get('/', (req, res) => {
+  if (req.user) return res.redirect('/home');
+  res.sendFile(path.join(PUBLIC, 'welcome.html'));
+});
+
+app.get('/signin', (req, res) => {
   if (req.user) return res.redirect('/home');
   res.sendFile(path.join(PUBLIC, 'index.html'));
 });
