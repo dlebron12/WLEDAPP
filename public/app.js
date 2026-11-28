@@ -11,7 +11,7 @@ async function api(path, options = {}) {
   });
   if (res.status === 401) { window.location.href = '/'; throw new Error('Signed out'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { data });
   return data;
 }
 

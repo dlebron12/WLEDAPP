@@ -73,6 +73,15 @@
           </div>
         </div>
         <p class="status" id="power-status" role="status"></p>
+
+        <!-- Named schedules: swipe left on one to delete it, tap it to edit it -->
+        <hr class="navy-rule">
+        <h3 id="schedules-title">Available Schedules</h3>
+        <ul class="schedule-list" id="schedule-list" aria-labelledby="schedules-title"></ul>
+        <p class="hint" id="schedules-empty">No schedules yet. Create one to turn the lights on and off by themselves.</p>
+        <p class="hint" id="schedules-tip" hidden>Tap a schedule to change it, or swipe it left to delete it.</p>
+        <p class="status" id="schedules-status" role="status"></p>
+        <button type="button" class="primary inline" id="schedule-create">Create a Schedule</button>
       </section>
 
       <!-- Zones: made on Controls; switched on and off here -->
@@ -87,16 +96,26 @@
       </section>
 
       <!-- Schedule: written to the controller's own timers -->
-      <section class="dash-panel" aria-labelledby="schedule-title">
+      <section class="dash-panel" id="schedule-section" aria-labelledby="schedule-title" hidden>
         <div class="dash-head">
-          <h3 id="schedule-title">Schedule</h3>
+          <h3 id="schedule-title">New schedule</h3>
           <label class="switch">
-            <input type="checkbox" id="schedule-enabled">
+            <input type="checkbox" id="schedule-enabled" checked>
             <span class="switch-track" aria-hidden="true"></span>
-            <span>Run on a schedule</span>
+            <span>Active</span>
           </label>
         </div>
         <form id="schedule-form" novalidate>
+          <label>Name <input type="text" id="schedule-name" maxlength="40" placeholder="e.g. Evenings" required></label>
+          <div class="field">
+            <span class="label" id="applies-label">Applies to</span>
+            <div class="segmented" role="group" aria-labelledby="applies-label" id="schedule-applies">
+              <button type="button" data-applies="all" aria-pressed="true">Whole controller</button>
+              <button type="button" data-applies="zones" aria-pressed="false">Zones</button>
+            </div>
+            <div class="zone-picks" id="schedule-zones" role="group" aria-label="Zones this schedule switches" hidden></div>
+            <p class="hint" id="schedule-zones-hint" hidden></p>
+          </div>
           <div class="grid-2">
             <label>Lights on <input type="time" id="schedule-start" value="18:00" required></label>
             <label>Lights off <input type="time" id="schedule-end" value="23:00" required></label>
@@ -109,11 +128,13 @@
             <label for="schedule-tz">Time zone</label>
             <select id="schedule-tz"></select>
             <p class="hint" id="schedule-tz-note"></p>
+            <p class="hint">All schedules on this controller use the same time zone.</p>
           </div>
           <p class="schedule-summary" id="schedule-summary"></p>
           <p class="status" id="schedule-status" role="status"></p>
           <div class="row">
             <button type="submit" class="primary inline" id="schedule-save">Save schedule</button>
+            <button type="button" class="secondary inline" id="schedule-cancel">Cancel</button>
           </div>
         </form>
       </section>

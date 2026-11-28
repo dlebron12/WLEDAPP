@@ -139,6 +139,28 @@ const MIGRATIONS = [
   );
   ALTER TABLE devices ADD COLUMN applied_layout TEXT;
   `,
+
+  // 9: named schedules: a controller can have several (listed under Available Schedules on the
+  //    Dashboard). All of a controller's schedules share its clock, so they share one time zone.
+  `
+  CREATE TABLE named_schedules (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id  INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    name       TEXT    NOT NULL,
+    enabled    INTEGER NOT NULL DEFAULT 1,
+    start_time TEXT    NOT NULL,          -- 'HH:MM', lights on
+    end_time   TEXT    NOT NULL,          -- 'HH:MM', lights off (at or before start = the next day)
+    days       INTEGER NOT NULL DEFAULT 127, -- bit mask, Monday = 1 … Sunday = 64
+    time_zone  TEXT    NOT NULL,
+    zones      TEXT,                      -- JSON zone ids it switches; NULL = the whole controller
+    synced_at  TEXT,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  INSERT INTO named_schedules (device_id, name, enabled, start_time, end_time, days, time_zone, synced_at, updated_at)
+    SELECT device_id, 'My schedule', enabled, start_time, end_time, days, time_zone, synced_at, updated_at FROM schedules;
+  DROP TABLE schedules;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -234,15 +256,19 @@ module.exports = {
   getStripSettings: db.prepare(
     'SELECT settings, updated_at FROM strips WHERE device_id = ? AND strip_number = ? AND settings IS NOT NULL'
   ),
-  getSchedule: db.prepare('SELECT * FROM schedules WHERE device_id = ?'),
-  saveSchedule: db.prepare(`
-    INSERT INTO schedules (device_id, enabled, start_time, end_time, days, time_zone, synced_at, updated_at)
-    VALUES (@deviceId, @enabled, @start, @end, @days, @timeZone, NULL, datetime('now'))
-    ON CONFLICT(device_id) DO UPDATE SET enabled = excluded.enabled, start_time = excluded.start_time,
-      end_time = excluded.end_time, days = excluded.days, time_zone = excluded.time_zone,
-      synced_at = NULL, updated_at = excluded.updated_at
-  `),
-  markScheduleSynced: db.prepare("UPDATE schedules SET synced_at = datetime('now') WHERE device_id = ?"),
+  listSchedules: db.prepare('SELECT * FROM named_schedules WHERE device_id = ? ORDER BY start_time, id'),
+  findSchedule: db.prepare('SELECT * FROM named_schedules WHERE id = ? AND device_id = ?'),
+  insertSchedule: db.prepare(`
+    INSERT INTO named_schedules (device_id, name, enabled, start_time, end_time, days, time_zone, zones)
+    VALUES (@deviceId, @name, @enabled, @start, @end, @days, @timeZone, @zones)`),
+  updateSchedule: db.prepare(`
+    UPDATE named_schedules SET name = @name, enabled = @enabled, start_time = @start, end_time = @end,
+      days = @days, time_zone = @timeZone, zones = @zones, updated_at = datetime('now') WHERE id = @id AND device_id = @deviceId`),
+  deleteSchedule: db.prepare('DELETE FROM named_schedules WHERE id = ? AND device_id = ?'),
+  // The controller has one clock: every schedule on it uses the time zone saved last.
+  setScheduleZone: db.prepare('UPDATE named_schedules SET time_zone = ? WHERE device_id = ?'),
+  markSchedulesUnsynced: db.prepare('UPDATE named_schedules SET synced_at = NULL WHERE device_id = ?'),
+  markSchedulesSynced: db.prepare("UPDATE named_schedules SET synced_at = datetime('now') WHERE device_id = ?"),
 
   saveStripSettings: db.prepare(
     "UPDATE strips SET settings = ?, updated_at = datetime('now') WHERE device_id = ? AND strip_number = ?"

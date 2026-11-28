@@ -704,6 +704,49 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 #dash-zones-empty[hidden], #dash-zones-manage[hidden] { display: none; }
 
 
+/* ================= Available Schedules (Dashboard) ================= */
+.navy-rule { width: 100%; height: 3px; margin: 4px 0 0; border: 0; border-radius: 2px; background: var(--blue); }
+:root[data-theme="dark"] .navy-rule { background: #2b4f8a; } /* lighter so it shows on the navy panel */
+#schedules-title { margin: 0; font-size: 1.1rem; }
+#schedule-applies { display: flex; width: max-content; max-width: 100%; margin-bottom: 10px; }
+.zone-picks { display: grid; gap: 6px; }
+.zone-pick {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--zc, var(--gold)); font-weight: 600;
+}
+.zone-pick input { width: 20px; height: 20px; margin: 0; accent-color: var(--gold); }
+.zone-pick .hint { margin-left: auto; font-weight: 400; font-size: 0.85rem; }
+.sched-for { grid-column: 1; font-size: 0.85rem; font-weight: 600; color: var(--blue); }
+:root[data-theme="dark"] .sched-for { color: var(--gold); }
+#schedule-create { justify-self: start; }
+.schedule-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.schedule-list:empty { display: none; }
+/* Each row: the schedule slides left over a red Delete button. */
+.sched { position: relative; overflow: hidden; border-radius: 10px; touch-action: pan-y; }
+#schedules-status:empty { display: none; }
+.sched-delete {
+  position: absolute; inset: 0 0 0 auto; width: 92px; border: 0; border-radius: 0;
+  background: var(--error); color: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+}
+:root[data-theme="dark"] .sched-delete { background: #c0392b; }
+/* Delete only shows behind a row being swiped (so it never peeks out at the corners). */
+.sched-delete { visibility: hidden; }
+.sched.open .sched-delete, .sched.dragging .sched-delete { visibility: visible; }
+.sched-main {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center;
+  width: 100%; padding: 10px 14px; text-align: left; color: var(--text); cursor: pointer; user-select: none;
+  background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--blue); border-radius: 10px;
+  transition: transform 0.2s ease;
+}
+:root[data-theme="dark"] .sched-main { border-left-color: var(--gold); }
+.sched.dragging .sched-main { transition: none; }
+.sched.open .sched-main { transform: translateX(-92px); }
+.sched-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sched-when { grid-column: 1; font-size: 0.88rem; color: var(--muted); }
+.sched-state { grid-row: 1 / span 3; grid-column: 2; font-size: 0.82rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+.sched-state.on { color: var(--ok); border-color: currentColor; }
+.sched.editing .sched-main { outline: 2px solid var(--gold); outline-offset: -2px; }
+
 /* ================= Light mode: buttons darker toward their edges and corners ================= */
 /* Gold (filled) buttons: lighter in the middle, deeper amber at the edges, like Get Started. */
 :root[data-theme="light"] button.primary,

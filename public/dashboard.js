@@ -1,4 +1,4 @@
-// Dashboard tab: the controller in use, its on/off button, and the lights schedule.
+// Dashboard tab: the controller in use, its on/off button, and its named light schedules.
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const EVERY_DAY = 127;
 const REFRESH_MS = 15000;
@@ -10,6 +10,8 @@ const dash = {
   enabled: $('schedule-enabled'), start: $('schedule-start'), end: $('schedule-end'),
   days: $('schedule-days'), tz: $('schedule-tz'), tzNote: $('schedule-tz-note'),
   summary: $('schedule-summary'), status: $('schedule-status'), save: $('schedule-save'),
+  name: $('schedule-name'), section: $('schedule-section'), title: $('schedule-title'),
+  list: $('schedule-list'), listStatus: $('schedules-status'), create: $('schedule-create'),
 };
 
 const deviceId = () => Number(dash.device.value);
@@ -52,7 +54,7 @@ function showDevice() {
   setText(dash.powerStatus, '');
   renderDashZones(null);
   refreshStatus();
-  loadSchedule();
+  loadSchedules();
 }
 
 function showFacts(d, status) {
@@ -187,64 +189,248 @@ function daysText(days) {
 
 function updateSummary() {
   const days = getDays();
-  if (!dash.enabled.checked) { dash.summary.textContent = 'The schedule is off: the lights only change when you use the app or WLED.'; return; }
+  if (!dash.enabled.checked) { dash.summary.textContent = 'Paused: this schedule is saved but doesn\'t turn the lights on or off.'; return; }
   if (!days) { dash.summary.textContent = 'Choose at least one day.'; return; }
   const overnight = dash.end.value && dash.start.value && dash.end.value <= dash.start.value;
   dash.summary.textContent = `${daysText(days)}: on at ${timeText(dash.start.value)}, off at ${timeText(dash.end.value)}` +
     `${overnight ? ' the next morning' : ''}.`;
 }
 
-let savedSchedule = null; // JSON of the schedule as last loaded/saved
+// ---------- Available Schedules ----------
+let schedules = [];        // the controller's schedules, as last loaded/saved
+let editingId = null;      // schedule open in the form (null = a new one)
+let savedSchedule = null;  // JSON of the form as opened, to spot unsaved changes
+
+// Applies to: the whole controller (zones: null) or the ticked zones.
+const appliesBtns = [...$('schedule-applies').children];
+const zonePicks = $('schedule-zones');
+const appliesZones = () => appliesBtns[1].getAttribute('aria-pressed') === 'true';
+const pickedZones = () => [...zonePicks.querySelectorAll('input:checked')].map((i) => Number(i.value));
+function setApplies(zoneIds) {
+  const d = dashDevice();
+  const zones = d?.zones || [];
+  const useZones = Boolean(zoneIds) && zones.length > 0;
+  appliesBtns.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.applies === 'zones') === useZones)));
+  appliesBtns[1].disabled = zones.length === 0;
+  zonePicks.innerHTML = '';
+  for (const z of zones) {
+    const lab = document.createElement('label');
+    lab.className = 'zone-pick';
+    lab.style.setProperty('--zc', zoneColor(d, z));
+    lab.innerHTML = '<input type="checkbox"><span></span><span class="hint"></span>';
+    const box = lab.querySelector('input');
+    box.value = z.id;
+    box.checked = Boolean(zoneIds?.includes(z.id));
+    box.addEventListener('change', scheduleChanged);
+    lab.querySelector('span').textContent = z.name;
+    lab.querySelector('.hint').textContent = `Lights ${z.start}–${z.end}`;
+    zonePicks.appendChild(lab);
+  }
+  showApplies();
+}
+function showApplies() {
+  const zones = dashDevice()?.zones || [];
+  zonePicks.hidden = !appliesZones();
+  const hint = $('schedule-zones-hint');
+  hint.hidden = false;
+  hint.textContent = !zones.length ? 'No zones yet: create zones on the Controls tab to schedule parts of your lights.'
+    : appliesZones() ? 'Only the ticked zones turn on and off; the rest of the lights are left as they are.'
+    : 'All of this controller\'s lights turn on and off.';
+}
+appliesBtns.forEach((b) => b.addEventListener('click', () => {
+  if (b.disabled) return;
+  appliesBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  showApplies();
+  scheduleChanged();
+}));
+
 const currentSchedule = () => ({
-  enabled: dash.enabled.checked, start: dash.start.value, end: dash.end.value, days: getDays(), timeZone: dash.tz.value,
+  name: dash.name.value.trim(), enabled: dash.enabled.checked, start: dash.start.value, end: dash.end.value,
+  days: getDays(), timeZone: dash.tz.value, zones: appliesZones() ? pickedZones() : null,
 });
+
+// "Whole controller", "Porch, Garage" (zones deleted since are left out)
+function scheduleFor(s) {
+  if (!s.zones) return 'Whole controller';
+  const names = (dashDevice()?.zones || []).filter((z) => s.zones.includes(z.id)).map((z) => z.name);
+  return names.length ? `Zones: ${names.join(', ')}` : 'Its zones were deleted';
+}
 function scheduleChanged() {
   updateSummary();
-  const fields = [dash.start, dash.end, dash.tz, ...dash.days.children];
-  fields.forEach((f) => { f.disabled = !dash.enabled.checked; });
   if (savedSchedule && JSON.stringify(currentSchedule()) !== savedSchedule) {
     setText(dash.status, 'Unsaved changes: tap Save schedule to send them to the controller.');
   } else if (dash.status.textContent.startsWith('Unsaved')) setText(dash.status, '');
 }
 
-async function loadSchedule() {
-  const d = dashDevice();
-  setText(dash.status, '');
-  let s = null;
-  try { ({ schedule: s } = await api(`/api/devices/${d.id}/schedule`)); } catch (e) { setText(dash.status, e.message, 'error'); }
-  if (d.id !== deviceId()) return;
-  dash.enabled.checked = Boolean(s?.enabled);
+function scheduleWhen(s) {
+  const overnight = s.end <= s.start;
+  return `${timeText(s.start)} – ${timeText(s.end)}${overnight ? ' (next day)' : ''} · ${daysText(s.days)}`;
+}
+
+function renderSchedules() {
+  dash.list.innerHTML = '';
+  for (const s of schedules) {
+    const li = document.createElement('li');
+    li.className = 'sched' + (s.id === editingId && !dash.section.hidden ? ' editing' : '');
+    li.dataset.id = s.id;
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'sched-delete'; del.textContent = 'Delete'; del.tabIndex = -1;
+    del.setAttribute('aria-label', `Delete ${s.name}`);
+    del.addEventListener('click', () => deleteSchedule(s));
+    const main = document.createElement('div');
+    main.className = 'sched-main'; main.tabIndex = 0; main.setAttribute('role', 'button');
+    main.setAttribute('aria-label', `${s.name}, ${scheduleFor(s)}, ${scheduleWhen(s)}, ${s.enabled ? 'active' : 'paused'}. Tap to edit, swipe left to delete.`);
+    main.innerHTML = '<span class="sched-name"></span><span class="sched-state"></span><span class="sched-for"></span><span class="sched-when"></span>';
+    main.querySelector('.sched-name').textContent = s.name;
+    main.querySelector('.sched-for').textContent = scheduleFor(s);
+    main.querySelector('.sched-when').textContent = scheduleWhen(s);
+    const state = main.querySelector('.sched-state');
+    state.textContent = s.enabled ? 'Active' : 'Paused';
+    state.classList.toggle('on', s.enabled);
+    addSwipe(li, main, () => openSchedule(s));
+    // Keyboard: Enter edits, Delete / Backspace shows the Delete button.
+    main.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSchedule(s); }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); closeSwipes(li); li.classList.add('open'); del.tabIndex = 0; del.focus(); }
+    });
+    li.append(del, main);
+    dash.list.appendChild(li);
+  }
+  $('schedules-empty').hidden = schedules.length > 0;
+  $('schedules-tip').hidden = schedules.length === 0;
+}
+
+// Swipe left to show Delete; swipe right or tap elsewhere to hide it; tap to edit.
+const SWIPE_OPEN = 92;
+function closeSwipes(except) {
+  for (const li of dash.list.querySelectorAll('.sched.open')) if (li !== except) li.classList.remove('open');
+}
+function addSwipe(li, main, onTap) {
+  let x0 = null, y0 = 0, dx = 0, moved = false;
+  main.addEventListener('pointerdown', (e) => {
+    x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false;
+  });
+  main.addEventListener('pointermove', (e) => {
+    if (x0 === null) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!moved && Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) {
+      moved = true; li.classList.add('dragging'); main.setPointerCapture(e.pointerId);
+    }
+    if (!moved) return;
+    const base = li.classList.contains('open') ? -SWIPE_OPEN : 0;
+    dx = Math.max(-SWIPE_OPEN - 20, Math.min(0, base + mx));
+    main.style.transform = `translateX(${dx}px)`;
+  });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null;
+    li.classList.remove('dragging');
+    main.style.transform = '';
+    if (!moved) {
+      if (li.classList.contains('open')) li.classList.remove('open');
+      else { closeSwipes(); onTap(); }
+      return;
+    }
+    const open = dx < -SWIPE_OPEN / 2;
+    closeSwipes(li);
+    li.classList.toggle('open', open);
+    li.querySelector('.sched-delete').tabIndex = open ? 0 : -1;
+  };
+  main.addEventListener('pointerup', end);
+  main.addEventListener('pointercancel', end);
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.sched')) closeSwipes(); });
+
+function openSchedule(s) {
+  editingId = s ? s.id : null;
+  dash.title.textContent = s ? `Edit “${s.name}”` : 'New schedule';
+  dash.name.value = s?.name || '';
+  dash.enabled.checked = s ? s.enabled : true;
   dash.start.value = s?.start || '18:00';
   dash.end.value = s?.end || '23:00';
   setDays(s?.days ?? EVERY_DAY);
-  fillZones(s?.timeZone || detectedZone);
+  setApplies(s?.zones || null);
+  fillZones(s?.timeZone || schedules[0]?.timeZone || detectedZone);
+  setText(dash.status, s && !s.syncedAt ? 'Saved in the app but not on the controller yet: tap Save schedule.' : '', s && !s.syncedAt ? 'warn' : '');
   savedSchedule = JSON.stringify(currentSchedule());
-  scheduleChanged();
+  dash.section.hidden = false;
+  dash.create.hidden = true;
+  updateSummary();
   describeZone();
-  if (s && !s.syncedAt) setText(dash.status, 'Saved in the app but not on the controller yet: tap Save schedule.', 'warn');
-  else if (s?.enabled) setText(dash.status, 'The controller is running this schedule.', 'ok');
+  renderSchedules();
+  dash.section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!s) dash.name.focus({ preventScroll: true });
+}
+function closeSchedule() {
+  dash.section.hidden = true;
+  dash.create.hidden = false;
+  editingId = null;
+  savedSchedule = null;
+  renderSchedules();
 }
 
-[dash.enabled, dash.start, dash.end].forEach((el) => el.addEventListener('input', scheduleChanged));
+async function loadSchedules() {
+  const d = dashDevice();
+  closeSchedule();
+  setText(dash.listStatus, '');
+  try {
+    const r = await api(`/api/devices/${d.id}/schedules`);
+    if (d.id !== deviceId()) return;
+    schedules = r.schedules;
+  } catch (e) { schedules = []; setText(dash.listStatus, e.message, 'error'); }
+  renderSchedules();
+  if (schedules.some((s) => !s.syncedAt)) setText(dash.listStatus, 'Some changes aren\'t on the controller yet: open a schedule and Save it again.', 'warn');
+}
+
+function syncedText(r, what) {
+  if (!r.verified) return ['Sent, but the controller didn\'t confirm it. Check Config → Time & Macros in WLED, or Save again.', 'warn'];
+  return [`${what} The controller runs the active schedules by itself, even when this computer is off.${r.zone && !r.zone.exact ? ' ' + r.zone.label + '.' : ''}`, 'ok'];
+}
+
+async function deleteSchedule(s) {
+  const d = dashDevice();
+  setText(dash.listStatus, `Deleting “${s.name}”…`);
+  try {
+    const r = await api(`/api/devices/${d.id}/schedules/${s.id}`, { method: 'DELETE' });
+    schedules = r.schedules;
+    if (editingId === s.id) closeSchedule();
+    setText(dash.listStatus, ...(r.verified ? [`Deleted “${s.name}”.`, 'ok'] : syncedText(r, '')));
+  } catch (err) {
+    if (err.data?.schedules) schedules = err.data.schedules;
+    setText(dash.listStatus, err.message, 'error');
+  }
+  renderSchedules();
+}
+
+[dash.enabled, dash.start, dash.end, dash.name].forEach((el) => el.addEventListener('input', scheduleChanged));
 dash.enabled.addEventListener('change', scheduleChanged);
 dash.tz.addEventListener('change', () => { scheduleChanged(); describeZone(); });
+dash.create.addEventListener('click', () => openSchedule(null));
+$('schedule-cancel').addEventListener('click', closeSchedule);
 
 $('schedule-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const d = dashDevice();
   const body = currentSchedule();
-  if (body.enabled && !body.days) { setText(dash.status, 'Choose at least one day.', 'error'); return; }
+  if (!body.name) { setText(dash.status, 'Give the schedule a name.', 'error'); dash.name.focus(); return; }
+  if (body.zones && !body.zones.length) { setText(dash.status, 'Tick at least one zone, or choose Whole controller.', 'error'); return; }
+  if (!body.days) { setText(dash.status, 'Choose at least one day.', 'error'); return; }
   if (body.start === body.end) { setText(dash.status, 'The on and off times must be different.', 'error'); return; }
   dash.save.disabled = true;
-  setText(dash.status, 'Sending the schedule to the controller…');
+  setText(dash.status, 'Sending the schedules to the controller…');
+  const url = editingId ? `/api/devices/${d.id}/schedules/${editingId}` : `/api/devices/${d.id}/schedules`;
   try {
-    const r = await api(`/api/devices/${d.id}/schedule`, { method: 'PUT', body });
-    savedSchedule = JSON.stringify(body);
-    if (!r.verified) setText(dash.status, 'Sent, but the controller didn\'t confirm it. Check Config → Time & Macros in WLED, or Save again.', 'warn');
-    else if (body.enabled) setText(dash.status, `Saved. The controller turns the lights on and off by itself, even when this computer is off.${r.zone.exact ? '' : ' ' + r.zone.label + '.'}`, 'ok');
-    else setText(dash.status, 'Schedule turned off on the controller.', 'ok');
+    const r = await api(url, { method: editingId ? 'PUT' : 'POST', body });
+    schedules = r.schedules;
+    closeSchedule();
+    setText(dash.listStatus, ...syncedText(r, `Saved “${body.name}”.`));
   } catch (err) {
-    setText(dash.status, err.message, 'error');
+    if (err.data?.schedules) {
+      // Saved in the app, but the controller couldn't be reached.
+      schedules = err.data.schedules;
+      closeSchedule();
+      setText(dash.listStatus, err.message, 'error');
+    } else setText(dash.status, err.message, 'error');
   } finally {
     dash.save.disabled = false;
   }

@@ -141,7 +141,7 @@ function savedLooks(device) {
 
 // Sends `settings` to the target strips / zones (keys like 'strip:1', 'zone:4'); everything else
 // keeps its look, or gets its saved look if the layout changed. Remembers the layout sent.
-async function sendLooks(device, targets, settings) {
+async function sendLooks(device, targets, settings, { skipSchedules = false } = {}) {
   const saved = savedLooks(device);
   const { result, movedTo } = await withController(device, (d) => wled.applyToDevice(d, {
     zones: device.zones,
@@ -150,6 +150,17 @@ async function sendLooks(device, targets, settings) {
     appliedSignature: device.appliedLayout,
   }));
   q.setAppliedLayout.run(result.signature, device.id);
+  // Segment numbers changed: zone schedules must point at the new ones.
+  if (!skipSchedules && result.signature !== device.appliedLayout) {
+    const rows = listSchedules(device);
+    if (rows.some((s) => s.enabled && s.zones)) {
+      const fresh = { ...device, appliedLayout: result.signature, host: movedTo || device.host };
+      try {
+        const r = await syncDeviceSchedules(fresh, rows, rows[0].timeZone);
+        if (r.result.verified) q.markSchedulesSynced.run(device.id); else q.markSchedulesUnsynced.run(device.id);
+      } catch { q.markSchedulesUnsynced.run(device.id); }
+    }
+  }
   return { warning: result.warning, layout: result.layout, movedTo };
 }
 
@@ -335,11 +346,45 @@ router.post('/:id/power', async (req, res) => {
   }
 });
 
-// ---------- Schedule ----------
+// ---------- Schedules ----------
+// A controller can have several named schedules. Every change re-sends all of them, since
+// they share the controller's timers and clock.
 const scheduleJson = (row) => row && {
-  enabled: Boolean(row.enabled), start: row.start_time, end: row.end_time, days: row.days,
-  timeZone: row.time_zone, syncedAt: row.synced_at, updatedAt: row.updated_at,
+  id: row.id, name: row.name, enabled: Boolean(row.enabled), start: row.start_time, end: row.end_time,
+  days: row.days, timeZone: row.time_zone, zones: row.zones ? JSON.parse(row.zones) : null,
+  syncedAt: row.synced_at, updatedAt: row.updated_at,
 };
+const scheduleRow = (s) => ({ ...s, enabled: s.enabled ? 1 : 0, zones: s.zones ? JSON.stringify(s.zones) : null });
+
+// Zone ids must be this controller's zones.
+function checkScheduleZones(s, device) {
+  if (s.zones && !s.zones.every((id) => device.zones.some((z) => z.id === id))) throw new Error('That zone no longer exists.');
+  return s;
+}
+
+// Writes the controller's schedules. Zone schedules switch segments by number, so the
+// controller first gets the current zones layout if it doesn't have it. Returns { result, movedTo }.
+async function syncDeviceSchedules(device, rows, timeZone) {
+  let layout = wled.buildLayout(device.stripLengths, device.zones);
+  let movedTo;
+  if (rows.some((s) => s.enabled && s.zones) && wled.layoutSignature(layout) !== device.appliedLayout) {
+    ({ layout, movedTo } = await sendLooks(device, [], null, { skipSchedules: true }));
+  }
+  const segIdFor = (zoneId) => {
+    const i = layout.findIndex((p) => p.key === `zone:${zoneId}`);
+    return i >= 0 ? i : undefined;
+  };
+  const target = movedTo ? { ...device, host: movedTo } : device;
+  const r = await withController(target, (d) => schedule.syncSchedules(d, rows, timeZone, segIdFor));
+  return { result: r.result, movedTo: r.movedTo || movedTo };
+}
+const listSchedules = (device) => q.listSchedules.all(device.id).map(scheduleJson);
+
+router.param('schedule', (req, res, next, id) => {
+  req.schedule = q.findSchedule.get(Number(id), req.device.id);
+  if (!req.schedule) return res.status(404).json({ error: 'Schedule not found.' });
+  next();
+});
 
 // How the app would set the controller's clock for a time zone (for the Dashboard to show).
 router.get('/time-zone', (req, res) => {
@@ -349,25 +394,60 @@ router.get('/time-zone', (req, res) => {
   res.json({ name, label, exact });
 });
 
-router.get('/:id/schedule', (req, res) => {
-  res.json({ schedule: scheduleJson(q.getSchedule.get(req.device.id)) });
+router.get('/:id/schedules', (req, res) => {
+  res.json({ schedules: listSchedules(req.device) });
 });
 
-// Saves the schedule, then writes it to the controller and checks it there.
-router.put('/:id/schedule', async (req, res) => {
-  let s;
-  try { s = schedule.validateSchedule(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
-  q.saveSchedule.run({ deviceId: req.device.id, ...s, enabled: s.enabled ? 1 : 0 });
+// Sends every schedule of the controller and answers with the list. savedId = the schedule
+// just created or changed (null after a delete).
+async function sendSchedules(req, res, savedId, timeZone) {
+  const device = req.device;
+  if (timeZone) q.setScheduleZone.run(timeZone, device.id);
+  q.markSchedulesUnsynced.run(device.id);
+  const rows = listSchedules(device);
+  const zoneName = timeZone || rows[0]?.timeZone;
+  if (!zoneName) return res.json({ verified: true, schedules: rows, savedId }); // nothing left to run
   try {
-    const { result, movedTo } = await withController(req.device, (d) => schedule.syncSchedule(d, s));
-    if (result.verified) q.markScheduleSynced.run(req.device.id);
-    res.json({ ...result, movedTo, schedule: scheduleJson(q.getSchedule.get(req.device.id)) });
+    const { result, movedTo } = await syncDeviceSchedules(device, rows, zoneName);
+    if (result.verified) q.markSchedulesSynced.run(device.id);
+    res.json({ ...result, movedTo, savedId, schedules: listSchedules(device) });
   } catch (e) {
     res.status(502).json({
-      error: `${controllerError(req.device, e, 'send the schedule to')} The schedule is saved in the app: Save again once the controller is reachable.`,
-      schedule: scheduleJson(q.getSchedule.get(req.device.id)),
+      error: `${controllerError(device, e, 'send the schedules to')} They're saved in the app: Save again once the controller is reachable.`,
+      savedId, schedules: listSchedules(device),
     });
   }
+}
+
+router.post('/:id/schedules', async (req, res) => {
+  if (q.listSchedules.all(req.device.id).length >= schedule.MAX_SCHEDULES) {
+    return res.status(400).json({ error: `A controller can have up to ${schedule.MAX_SCHEDULES} schedules.` });
+  }
+  let s;
+  try { s = checkScheduleZones(schedule.validateSchedule(req.body), req.device); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const { lastInsertRowid } = q.insertSchedule.run({ deviceId: req.device.id, ...scheduleRow(s) });
+  await sendSchedules(req, res, Number(lastInsertRowid), s.timeZone);
+});
+
+router.put('/:id/schedules/:schedule', async (req, res) => {
+  let s;
+  try { s = checkScheduleZones(schedule.validateSchedule(req.body), req.device); } catch (e) { return res.status(400).json({ error: e.message }); }
+  q.updateSchedule.run({ id: req.schedule.id, deviceId: req.device.id, ...scheduleRow(s) });
+  await sendSchedules(req, res, req.schedule.id, s.timeZone);
+});
+
+router.delete('/:id/schedules/:schedule', async (req, res) => {
+  q.deleteSchedule.run(req.schedule.id, req.device.id);
+  // Last one gone: still clear its timers from the controller, using the zone it had.
+  if (!q.listSchedules.all(req.device.id).length) {
+    try {
+      await withController(req.device, (d) => schedule.syncSchedules(d, [], req.schedule.time_zone));
+    } catch (e) {
+      return res.status(502).json({ error: `${controllerError(req.device, e, 'remove the schedule from')}`, schedules: [] });
+    }
+    return res.json({ verified: true, schedules: [] });
+  }
+  await sendSchedules(req, res, null, null);
 });
 
 // Writes the standard LED setup (setup guide steps 13–23) to the controller, using this

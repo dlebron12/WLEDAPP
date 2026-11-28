@@ -21,7 +21,11 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // ---------- Validation ----------
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+const MAX_SCHEDULES = 8;
+
 function validateSchedule(body = {}) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name || name.length > 40) throw new Error('Give the schedule a name (up to 40 characters).');
   const enabled = Boolean(body.enabled);
   const start = String(body.start || '');
   const end = String(body.end || '');
@@ -32,7 +36,15 @@ function validateSchedule(body = {}) {
   if (start === end) throw new Error('The start and end times must be different.');
   if (!Number.isInteger(days) || days < 1 || days > EVERY_DAY) throw new Error('Choose at least one day.');
   if (!timezones.isValidZone(timeZone)) throw new Error('Choose a time zone.');
-  return { enabled, start, end, days, timeZone };
+  // zones: null = the whole controller; otherwise the ids of the zones it switches.
+  let zones = null;
+  if (body.zones != null) {
+    if (!Array.isArray(body.zones) || !body.zones.length || !body.zones.every((z) => Number.isInteger(z) && z > 0)) {
+      throw new Error('Choose at least one zone, or the whole controller.');
+    }
+    zones = [...new Set(body.zones)];
+  }
+  return { name, enabled, start, end, days, timeZone, zones };
 }
 
 // Ending at or before the start time means the lights stay on past midnight: they turn off the next day.
@@ -54,29 +66,54 @@ function scheduleTimers(schedule, ids) {
 }
 
 // ---------- Presets ----------
-// Reuses the app's presets if they exist; otherwise takes the highest free preset numbers,
-// so presets made in WLED (which usually start at 1) aren't touched.
-function choosePresetIds(presets) {
-  const ids = {};
-  const used = new Set(Object.keys(presets || {}).map(Number).filter((n) => n > 0 && Object.keys(presets[n] || {}).length));
-  for (const key of ['on', 'off']) {
-    const found = Object.entries(presets || {}).find(([, p]) => p && p.n === PRESET_NAMES[key]);
-    if (found) ids[key] = Number(found[0]);
+// Whole-controller schedules share two presets ("Light Ops: lights on" / "lights off").
+// A zone schedule gets its own pair that switches just its zones' segments, named after the
+// schedule's id ("Light Ops: schedule 3 on"). Every preset named "Light Ops: …" is the app's.
+const APP_PREFIX = 'Light Ops: ';
+const zonePresetName = (scheduleId, key) => `${APP_PREFIX}schedule ${scheduleId} ${key}`;
+
+// The presets the schedules need: [{ key, name, body }]. segIds = segment numbers of the zones.
+function wantedPresets(zoneSchedules) {
+  const list = [
+    { key: 'on', name: PRESET_NAMES.on, body: PRESET_BODIES.on },
+    { key: 'off', name: PRESET_NAMES.off, body: PRESET_BODIES.off },
+  ];
+  for (const s of zoneSchedules) {
+    // The controller must be on for a zone to show; turning zones off leaves the rest as it is.
+    list.push({ key: `${s.id}:on`, name: zonePresetName(s.id, 'on'), body: { on: true, seg: s.segIds.map((id) => ({ id, on: true })) } });
+    list.push({ key: `${s.id}:off`, name: zonePresetName(s.id, 'off'), body: { seg: s.segIds.map((id) => ({ id, on: false })) } });
   }
-  for (const key of ['on', 'off']) {
-    if (ids[key]) continue;
+  return list;
+}
+
+// Reuses the app's presets (by name) if they exist; otherwise takes the highest free preset
+// numbers, so presets made in WLED (which usually start at 1) aren't touched. Returns { key: id }.
+function choosePresetIds(presets, wanted = wantedPresets([])) {
+  const ids = {};
+  const entries = Object.entries(presets || {});
+  const used = new Set(entries.map(([n]) => Number(n)).filter((n) => n > 0 && Object.keys(presets[n] || {}).length));
+  for (const w of wanted) {
+    const found = entries.find(([, p]) => p && p.n === w.name);
+    if (found) ids[w.key] = Number(found[0]);
+  }
+  for (const w of wanted) {
+    if (ids[w.key]) continue;
     let id = MAX_PRESET_ID;
     while (id > 0 && (used.has(id) || Object.values(ids).includes(id))) id--;
     if (!id) throw new wled.DeviceError('all of the controller\'s 250 presets are in use. Delete one in WLED and try again');
-    ids[key] = id;
+    ids[w.key] = id;
   }
   return ids;
 }
 
-async function savePresets(host, ids) {
-  for (const key of ['on', 'off']) {
+// Preset numbers of every app preset on the controller (including ones no longer needed).
+const appPresetIds = (presets) => Object.entries(presets || {})
+  .filter(([, p]) => p && typeof p.n === 'string' && p.n.startsWith(APP_PREFIX)).map(([n]) => Number(n));
+
+async function savePresets(host, wanted, ids) {
+  for (const w of wanted) {
     // "o" saves exactly these commands as the preset (instead of the controller's current look).
-    await wled.request(host, '/json/state', { psave: ids[key], n: PRESET_NAMES[key], o: true, ...PRESET_BODIES[key] });
+    await wled.request(host, '/json/state', { psave: ids[w.key], n: w.name, o: true, ...w.body });
   }
 }
 
@@ -88,13 +125,15 @@ const isSunTimer = (t) => Number(t.hour) >= 254;
 // replaced (or removed when the schedule is off), sunrise / sunset timers last.
 function buildTimerList(existing, ourTimers, ourIds, legacy) {
   const ours = (t) => Object.values(ourIds).includes(Number(t.macro));
-  const others = (existing || []).filter((t) => !ours(t));
+  // Empty slots (preset 0) are padding from earlier writes on older firmware, not someone's timer.
+  const others = (existing || []).filter((t) => !ours(t) && Number(t.macro) > 0);
   const regular = [...others.filter((t) => !isSunTimer(t)), ...ourTimers];
   const sun = others.filter(isSunTimer);
   if (legacy) {
     if (regular.length > LEGACY_REGULAR_SLOTS) {
-      throw new wled.DeviceError(`the controller already has ${regular.length - ourTimers.length} of its ${LEGACY_REGULAR_SLOTS} schedule slots in use. ` +
-        'Remove one in WLED (Config → Time & Macros) and try again');
+      throw new wled.DeviceError(`this controller's WLED version has ${LEGACY_REGULAR_SLOTS} timer slots and each active schedule takes 2` +
+        `${regular.length > ourTimers.length ? ` (${regular.length - ourTimers.length} are used in WLED)` : ''}. ` +
+        'Pause or delete a schedule, or update WLED to 16 or newer, and try again');
     }
     // Fill every slot so leftovers from earlier writes are cleared (preset 0 = unused slot).
     while (regular.length < LEGACY_REGULAR_SLOTS) regular.push({ en: 0, hour: 0, min: 0, macro: 0, dow: EVERY_DAY });
@@ -102,9 +141,15 @@ function buildTimerList(existing, ourTimers, ourIds, legacy) {
   return [...regular, ...sun];
 }
 
-// Writes the schedule to the controller and reads it back to check. Returns
-// { verified, zone: {label, exact}, presetIds }.
-async function syncSchedule(device, schedule) {
+// Writes all of a controller's schedules (the enabled ones become timers) and its time zone,
+// then reads them back to check. segIdFor(zoneId) = the zone's segment number on the
+// controller (undefined if the zone is gone). Returns { verified, zone: {label, exact}, presetIds }.
+async function syncSchedules(device, schedules, timeZone, segIdFor = () => undefined) {
+  // A zone schedule whose zones were all deleted has nothing left to switch.
+  const resolved = schedules.filter((s) => s.enabled).map((s) => (s.zones
+    ? { ...s, segIds: s.zones.map(segIdFor).filter((id) => Number.isInteger(id) && id >= 0) } : s));
+  const active = resolved.filter((s) => !s.zones || s.segIds.length);
+  const zoneSchedules = active.filter((s) => s.zones);
   const { host } = device;
   const info = await wled.request(host, '/json/info');
   const legacy = isLegacy(info);
@@ -112,14 +157,18 @@ async function syncSchedule(device, schedule) {
   try { presets = await wled.request(host, '/presets.json'); } catch (e) {
     if (!(e instanceof wled.DeviceError)) throw e; // no presets file yet (new controller)
   }
-  const ids = choosePresetIds(presets);
-  const zone = timezones.toWled(schedule.timeZone);
+  const wanted = wantedPresets(zoneSchedules);
+  const ids = choosePresetIds(presets, wanted);
+  const zone = timezones.toWled(timeZone);
 
-  if (schedule.enabled) await savePresets(host, ids);
+  if (active.length) await savePresets(host, wanted, ids);
 
   const cfg = await wled.request(host, '/json/cfg');
-  const ourTimers = schedule.enabled ? scheduleTimers(schedule, ids) : [];
-  const list = buildTimerList(cfg?.timers?.ins, ourTimers, ids, legacy);
+  const presetPair = (s) => (s.zones ? { on: ids[`${s.id}:on`], off: ids[`${s.id}:off`] } : ids);
+  const ourTimers = active.flatMap((s) => scheduleTimers(s, presetPair(s)));
+  // Timers that run any app preset are ours (also those of deleted schedules).
+  const ourIds = [...new Set([...Object.values(ids), ...appPresetIds(presets)])];
+  const list = buildTimerList(cfg?.timers?.ins, ourTimers, ourIds, legacy);
   const timers = { ...(cfg?.timers || {}), ins: list };
   if (legacy) {
     // Older firmware only reads "en" when "dow" changes: write once with no days, then for real.
@@ -130,14 +179,19 @@ async function syncSchedule(device, schedule) {
     timers,
   });
 
+  // Remove presets of deleted (or now whole-controller) zone schedules; their timers are gone.
+  for (const id of appPresetIds(presets)) {
+    if (!Object.values(ids).includes(id)) await wled.request(host, '/json/state', { pdel: id });
+  }
+
   // Check what the controller saved.
   const saved = await wled.request(host, '/json/cfg');
   const savedTimers = saved?.timers?.ins || [];
   const matches = (want) => savedTimers.some((t) => Number(t.macro) === want.macro && Number(t.hour) === want.hour &&
     Number(t.min) === want.min && Number(t.dow) === want.dow && Number(t.en) === 1);
-  const timersOk = schedule.enabled
+  const timersOk = active.length
     ? ourTimers.every(matches)
-    : !savedTimers.some((t) => Object.values(ids).includes(Number(t.macro)) && Number(t.en) === 1);
+    : !savedTimers.some((t) => ourIds.includes(Number(t.macro)) && Number(t.en) === 1);
   const ntp = saved?.if?.ntp || {};
   const zoneOk = Boolean(ntp.en) && Number(ntp.tz) === zone.tz && Number(ntp.offset || 0) === zone.offset;
   return { verified: timersOk && zoneOk, zone: { label: zone.label, exact: zone.exact }, presetIds: ids };
@@ -151,4 +205,4 @@ function describeDays(days) {
   return DAY_NAMES.filter((_, i) => days & (1 << i)).join(', ');
 }
 
-module.exports = { validateSchedule, syncSchedule, scheduleTimers, buildTimerList, choosePresetIds, nextDays, describeDays, EVERY_DAY };
+module.exports = { validateSchedule, syncSchedules, MAX_SCHEDULES, scheduleTimers, buildTimerList, choosePresetIds, nextDays, describeDays, EVERY_DAY };
