@@ -66,7 +66,7 @@ function showFacts(d, status) {
 function showPower(on) {
   dash.power.setAttribute('aria-pressed', String(on));
   dash.power.classList.toggle('on', on);
-  // The label always reads On/Off; the button is filled gold when the lights are on, filled blue when off.
+  // The label always reads On/Off; the button is filled gold when the lights are on, outlined when off.
   dash.power.setAttribute('aria-label', on ? 'Lights on: turn off' : 'Lights off: turn on');
   dash.powerState.textContent = on ? 'Lights are on' : 'Lights are off';
 }
