@@ -487,8 +487,11 @@ function paintBulb(el, color, level) {
     el.style.opacity = '';
     return;
   }
-  el.style.background = `radial-gradient(circle at 35% 35%, #fff 0%, ${color} 45%, ${color} 100%)`;
-  el.style.boxShadow = `0 0 ${6 + 18 * level}px ${2 + 6 * level}px ${color}`;
+  // Glass marble: solid color, shaded lower right (inset), with a soft glow around it.
+  el.style.background = color;
+  const house = el.closest('.preview.house');
+  const shade = house ? 'inset -1px -2px 3px rgba(0, 0, 0, 0.42)' : 'inset -3px -5px 9px rgba(0, 0, 0, 0.42)';
+  el.style.boxShadow = `${shade}, 0 0 ${4 + 12 * level}px ${1 + 3 * level}px ${color}`;
   el.style.opacity = String(0.25 + 0.75 * level);
 }
 

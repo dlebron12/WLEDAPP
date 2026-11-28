@@ -251,7 +251,21 @@ button.link {
   inset: 0;
   border-radius: 50%;
   background: var(--blue);   /* unlit bulb */
+  /* Glass marble: darker toward the lower right, like a glossy bead */
+  box-shadow: inset -3px -5px 9px rgba(0, 0, 0, 0.42);
   transition: box-shadow 0.08s linear;
+}
+/* Glass marble highlight, top left */
+.bulb .glow::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  top: 14%;
+  width: 34%;
+  height: 24%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  filter: blur(0.5px);
 }
 .bulb .num {
   position: relative;
@@ -386,6 +400,7 @@ input[type="file"] { max-width: 100%; font-size: 0.85rem; }
   transform: translate(-50%, -50%);
 }
 .preview.house .bulb .num { display: none; }
+.preview.house .bulb .glow { box-shadow: inset -1px -2px 3px rgba(0, 0, 0, 0.42); }
 .preview.house.paintable .bulb:hover { outline-offset: 2px; }
 
 /* Individual Light: the per-light color picker (invisible; positioned over the tapped light) */
