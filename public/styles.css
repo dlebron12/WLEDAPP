@@ -228,7 +228,7 @@ button.link {
   grid-template-columns: repeat(5, 1fr);
   gap: clamp(10px, 4vw, 22px);
   padding: clamp(16px, 5vw, 28px);
-  background: var(--navy);   /* night sky behind the lights */
+  background: #d9dce2;   /* light gray behind the Grid lights, for contrast (both modes) */
   border-radius: 12px;
 }
 .bulb {
@@ -271,7 +271,8 @@ button.link {
 .paint-instruction[hidden] { display: none; }
 .paint-instruction strong { font-size: 1rem; color: var(--text); }
 .preview.paintable .bulb { cursor: pointer; }
-.preview.paintable .bulb:hover { outline: 2px solid #fff6; outline-offset: 3px; }
+.preview.paintable .bulb:hover { outline: 2px solid rgba(26, 26, 46, 0.45); outline-offset: 3px; }
+.preview.house.paintable .bulb:hover { outline-color: #fff6; }
 
 @media (max-width: 480px) {
   .account span { display: none; }
@@ -373,6 +374,7 @@ input[type="file"] { max-width: 100%; font-size: 0.85rem; }
   aspect-ratio: 1000 / 640; /* House A drawing */
   padding: 0;
   overflow: hidden;
+  background: var(--navy); /* night scene behind the house drawing or photo */
 }
 .preview.house .house-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 .preview.house .bulb {
@@ -409,7 +411,8 @@ input[type="file"] { max-width: 100%; font-size: 0.85rem; }
   .light-swatches { grid-template-columns: repeat(9, 1fr); gap: 5px; }
   body.sheet-open { padding-bottom: var(--sheet-h, 0px); }
 }
-.preview.paintable .bulb.picking { outline: 3px solid #fff; outline-offset: 3px; border-radius: 50%; }
+.preview.paintable .bulb.picking { outline: 3px solid var(--navy); outline-offset: 3px; border-radius: 50%; }
+.preview.house.paintable .bulb.picking { outline-color: #fff; }
 
 /* ---------- Theme: NAVYLUXE Option C component rules ---------- */
 /* Header: white in light mode (as in Option A), navy with a gold line in dark mode.
