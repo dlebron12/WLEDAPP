@@ -91,14 +91,14 @@ function renderZones() {
     name.textContent = z.name;
     const count = z.end - z.start + 1;
     range.textContent = `Lights ${fmt(z.start)}–${fmt(z.end)} · ${fmt(count)} ${count === 1 ? 'light' : 'lights'} ${zoneStrips(d, z.start, z.end)}`;
-    look.textContent = z.hasLook ? 'Has its own look' : 'No look saved yet: shows the default look';
+    look.textContent = z.hasLook ? 'Default look saved' : 'No default look yet: uses the standard warm amber look';
     const actions = li.querySelector('.zone-actions');
     const btn = (text, cls, fn) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = `${cls} inline`; b.textContent = text; b.addEventListener('click', fn);
       actions.appendChild(b);
     };
-    btn('Set look', 'primary', () => { if (selectTarget(`z${z.id}`)) $('strip-field').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    btn('Set default look', 'primary', () => { if (selectTarget(`z${z.id}`)) $('strip-field').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     btn('Edit', 'secondary', () => openZoneForm(z));
     btn('Delete', 'secondary', () => deleteZone(z));
     zoneEls.list.appendChild(li);
@@ -178,7 +178,7 @@ zoneEls.form.addEventListener('submit', async (e) => {
     closeZoneForm();
     await App.reloadDevices();
     if (creating && selectTarget(`z${z.id}`)) {
-      setZoneStatus(`Zone "${z.name}" created and chosen above: pick its look, then Save and Apply.`, 'ok');
+      setZoneStatus(`Zone "${z.name}" created and chosen above: set its default look, then Save and Apply.`, 'ok');
     } else {
       setZoneStatus(`Zone "${z.name}" saved. Apply to send the change to the lights.`, 'ok');
     }
