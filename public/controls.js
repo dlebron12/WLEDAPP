@@ -18,7 +18,7 @@ let settings = null;      // current (possibly unsaved) settings
 let savedJson = null;     // settings as last loaded/saved, to detect unsaved changes
 
 function setStatus(text, kind = '') {
-  els.status.textContent = text;
+  setRich(els.status, text);
   els.status.className = `status ${kind}`;
 }
 
@@ -143,7 +143,7 @@ async function loadSettings() {
   syncInputs();
   els.settings.disabled = false;
   const which = els.strip.value === 'all'
-    ? `Strip 1 settings shown; Save/Apply will set every strip${currentDevice().zones.length ? ' (zones keep their own looks)' : ''}.` : '';
+    ? `Strip 1 settings shown; **Save** and **Apply** will set every strip${currentDevice().zones.length ? ' (zones keep their own looks)' : ''}.` : '';
   updateStatus([savedAt ? `Saved settings loaded (${savedAt} UTC).` : 'No saved settings yet: showing defaults.', which].join(' ').trim());
 }
 
@@ -258,9 +258,9 @@ const rpSnapshot = () => ({ num_lights_rp: settings.num_lights_rp, pattern: sett
 function updateRpNote() {
   if (!settings || settings.effect !== 'repeated') return;
   const current = JSON.stringify(rpSnapshot());
-  $('rp-note').textContent = !rpShown ? 'Click Preview to see the pattern on the lights below.'
+  setRich($('rp-note'), !rpShown ? 'Tap **Preview** to see the pattern on the lights below.'
     : JSON.stringify(rpShown) === current ? 'Showing this pattern below.'
-      : 'Pattern changed: click Preview to update.';
+      : 'Pattern changed: tap **Preview** to update.');
 }
 
 $('rp-preview').addEventListener('click', () => {

@@ -5,23 +5,23 @@ const GUIDE_STEPS = [
   {
     tab: 'setup', target: 'setup-find', title: 'Add your controller',
     text: 'Plug in the controller and connect it to your home Wi-Fi (through its WLED network). ' +
-      'Then tap Find controllers on my network and add it, or add it by IP address.',
+      'Then, in **Find controllers**, tap **Browse my Network** and add it, or tap **+ Add by IP address**.',
     ready: () => App.devices.length > 0,
-    waiting: 'When your controller is added, tap Next.',
+    waiting: 'When your controller is added, tap **Next**.',
   },
   {
     tab: 'setup', target: 'setup-yours', title: 'Set up the controller',
-    text: 'Tap Set up controller, then Write settings to controller, to give it the standard LED settings. ' +
-      'If your installer already did this, tap Next.',
+    text: 'Tap **Set up controller**, then **Write settings to controller**, to give it the standard LED settings. ' +
+      'If your installer already did this, tap **Next**.',
   },
   {
     tab: 'settings', target: 'appearance-section', title: 'Choose the appearance',
-    text: 'Pick Automatic (match this phone), Light or Dark, then tap Apply.',
+    text: 'In **Appearance**, pick **Automatic** (match this phone), **Light** or **Dark**, then tap **Apply**.',
   },
   {
     tab: 'settings', target: 'house-section', title: 'Choose your house',
-    text: 'The preview shows your lights on the Brick Home. To see them on your own house, choose My House, ' +
-      'upload a photo and mark where the lights are installed. Then tap Save house.',
+    text: 'In **House type**, the preview shows your lights on the **Brick Home**. To see them on your own house, choose **My House**, ' +
+      'upload a photo and mark where the lights are installed. Then tap **Save house**.',
   },
 ];
 
@@ -61,9 +61,9 @@ function renderGuide() {
     li.className = i + 1 < guideStep ? 'done' : i + 1 === guideStep ? 'current' : '';
   });
   guide.title.textContent = step.title;
-  guide.text.textContent = step.text;
+  setRich(guide.text, step.text);
   const ready = !step.ready || step.ready();
-  guide.hint.textContent = ready ? '' : step.waiting;
+  setRich(guide.hint, ready ? '' : step.waiting);
   guide.back.disabled = guideStep === 1;
   guide.next.textContent = guideStep === GUIDE_STEPS.length ? 'Finish' : ready ? 'Next' : 'Skip for now';
   guide.next.classList.toggle('primary', ready);

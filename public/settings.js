@@ -20,10 +20,10 @@ function showTheme(choice) {
   settingsEls.themeNote.textContent = THEME_NOTES[choice];
   const current = App.me.theme || 'auto';
   $('theme-apply').disabled = choice === current;
-  setThemeStatus(choice === current ? '' : 'Tap Apply to use this appearance.');
+  setThemeStatus(choice === current ? '' : 'Tap **Apply** to use this appearance.');
 }
 function setThemeStatus(text, kind = '') {
-  $('theme-status').textContent = text;
+  setRich($('theme-status'), text);
   $('theme-status').className = `status ${kind}`;
 }
 
@@ -76,7 +76,7 @@ const usableLines = () => draftLines.filter((l) => l.length >= 2);
 const houseState = () => JSON.stringify({ type: houseSelected, lines: houseSelected === 'mine' ? usableLines() : null });
 
 function setHouseStatus(text, kind = '') {
-  house.status.textContent = text;
+  setRich(house.status, text);
   house.status.className = `status ${kind}`;
 }
 
@@ -106,9 +106,9 @@ function renderHouse() {
   const changed = houseState() !== savedHouseJson;
   const mineReady = Boolean(App.me.house.photoUrl) && usableLines().length > 0;
   house.save.disabled = !changed || (houseSelected === 'mine' && !mineReady);
-  if (houseSelected === 'mine' && !App.me.house.photoUrl) setHouseStatus('Upload a photo of your house to start.');
+  if (houseSelected === 'mine' && !App.me.house.photoUrl) setHouseStatus('Tap **Upload a photo of your house** to start.');
   else if (houseSelected === 'mine' && !mineReady) setHouseStatus('Mark at least one light line on the photo.');
-  else if (changed) setHouseStatus('Tap Save house to use this in the preview.');
+  else if (changed) setHouseStatus('Tap **Save house** to use this in the preview.');
   else if (!/Saved/.test(house.status.textContent)) setHouseStatus('');
 }
 
@@ -256,8 +256,8 @@ house.save.addEventListener('click', async () => {
     App.houseChanged();
     showHouse(saved);
     setHouseStatus(saved.type === 'mine'
-      ? 'Saved. The House preview on Controls now shows your house.'
-      : 'Saved. The House preview on Controls shows the Brick Home.', 'ok');
+      ? 'Saved. The **House** preview on **Controls** now shows your house.'
+      : 'Saved. The **House** preview on **Controls** shows the **Brick Home**.', 'ok');
   } catch (e) {
     setHouseStatus(e.message, 'error');
     renderHouse();

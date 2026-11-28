@@ -78,7 +78,7 @@
         <hr class="navy-rule">
         <h3 id="schedules-title">Available Schedules</h3>
         <ul class="schedule-list" id="schedule-list" aria-labelledby="schedules-title"></ul>
-        <p class="hint" id="schedules-empty">No schedules yet. Create one to turn the lights on and off by themselves.</p>
+        <p class="hint" id="schedules-empty">No schedules yet. Tap <strong>Create a Schedule</strong> to turn the lights on and off by themselves.</p>
         <p class="hint" id="schedules-tip" hidden>Tap a schedule to change it, or swipe it left to delete it.</p>
         <p class="status" id="schedules-status" role="status"></p>
         <button type="button" class="primary inline" id="schedule-create">Create a Schedule</button>
@@ -91,7 +91,7 @@
           <button type="button" class="link" id="dash-zones-manage">Manage zones</button>
         </div>
         <ul class="dash-zone-list" id="dash-zone-list"></ul>
-        <p class="hint" id="dash-zones-empty">No zones yet. Create zones on the Controls tab to switch parts of your lights on and off here.</p>
+        <p class="hint" id="dash-zones-empty">No zones yet. Create zones in <strong>Zones</strong> on the <strong>Controls</strong> tab to switch parts of your lights on and off here.</p>
         <p class="status" id="dash-zones-status" role="status"></p>
       </section>
 
@@ -168,7 +168,7 @@
 
       <section class="dash-panel" id="house-section" aria-labelledby="house-title">
         <h3 id="house-title">House type</h3>
-        <p class="hint">The house the light preview on Controls is drawn on.</p>
+        <p class="hint">The house the light <strong>Preview</strong> on <strong>Controls</strong> is drawn on.</p>
         <div class="house-choices" role="group" aria-labelledby="house-title">
           <button type="button" class="house-choice" data-house="brick" aria-pressed="true">
             <img src="/img/house-brick.webp" alt="" width="480" height="307" class="house-thumb">
@@ -192,7 +192,7 @@
           <div id="line-editor" class="line-editor" hidden>
             <p class="editor-instructions"><strong>Mark where your lights are installed.</strong>
               Tap along the roofline from one end to the other, at each corner. For another roofline
-              (for example the garage), tap <em>New line</em> first.</p>
+              (for example the garage), tap <strong>New line</strong> first.</p>
             <div class="photo-stage" id="photo-stage">
               <img id="photo-img" alt="Your house">
               <svg id="photo-lines" aria-hidden="true"></svg>
@@ -331,10 +331,10 @@
         <button type="button" id="zone-add" class="link">+ Create zone</button>
       </div>
       <p class="hint">Control part of your lights on its own: give a zone a range of lights, then choose it
-        in the list above to set its default look. Lights are numbered across all strips.</p>
+        in <strong>Strip or zone</strong> above to set its default look. Lights are numbered across all strips.</p>
       <figure class="zone-thread" id="zone-thread" aria-label="Map of the controller's lights and zones"></figure>
       <ul id="zone-list" class="zone-list"></ul>
-      <p id="zone-empty" class="hint">No zones yet. Create one for a part of the house you want to light differently, like the front door or the garage.</p>
+      <p id="zone-empty" class="hint">No zones yet. Tap <strong>+ Create zone</strong> for a part of the house you want to light differently, like the front door or the garage.</p>
 
       <form id="zone-form" class="subform" hidden novalidate>
         <strong id="zone-form-title">Create zone</strong>
@@ -359,12 +359,12 @@
     <h2>Setup</h2>
     <p class="intro">
       Connect each controller to the home Wi-Fi first (through the WLED network). Then, with this
-      computer on the same Wi-Fi, find it here and add it.
+      computer on the same Wi-Fi, find it in <strong>Find controllers</strong> and add it.
     </p>
 
     <section class="setup-section" id="setup-find">
       <h3>Find controllers</h3>
-      <button type="button" id="find-btn" class="primary inline">Find controllers on my network</button>
+      <button type="button" id="find-btn" class="primary inline">Browse my Network</button>
       <p class="hint" id="find-status"></p>
       <ul id="find-help" class="help-list" hidden></ul>
       <ul id="find-results" class="found-list"></ul>
@@ -376,7 +376,7 @@
         <button type="button" id="add-manual-btn" class="link">+ Add by IP address</button>
       </div>
       <ul id="controller-list" class="found-list"></ul>
-      <p id="controller-empty" class="hint">None yet. Find a controller above, or add one by IP address.</p>
+      <p id="controller-empty" class="hint">None yet. In <strong>Find controllers</strong>, tap <strong>Browse my Network</strong>, or <strong>+ Add by IP address</strong>.</p>
       <p id="setup-status" class="status" role="status"></p>
 
       <form id="device-form" class="subform" hidden novalidate>

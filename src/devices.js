@@ -413,7 +413,7 @@ async function sendSchedules(req, res, savedId, timeZone) {
     res.json({ ...result, movedTo, savedId, schedules: listSchedules(device) });
   } catch (e) {
     res.status(502).json({
-      error: `${controllerError(device, e, 'send the schedules to')} They're saved in the app: Save again once the controller is reachable.`,
+      error: `${controllerError(device, e, 'send the schedules to')} They're saved in the app: tap **Save schedule** again once the controller is reachable.`,
       savedId, schedules: listSchedules(device),
     });
   }

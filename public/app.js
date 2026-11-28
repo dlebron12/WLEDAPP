@@ -3,6 +3,14 @@ const $ = (id) => document.getElementById(id);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const fmt = (n) => n.toLocaleString();
 
+// Sets an element's text; parts written **like this** are shown in bold. The app's text uses this
+// for the names of tabs, sections and buttons, so they stand out wherever they're mentioned.
+function setRich(el, text) {
+  el.replaceChildren(...String(text ?? '').split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2
+    ? Object.assign(document.createElement('strong'), { textContent: part })
+    : document.createTextNode(part))));
+}
+
 async function api(path, options = {}) {
   const res = await fetch(path, {
     ...options,

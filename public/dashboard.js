@@ -16,7 +16,7 @@ const dash = {
 
 const deviceId = () => Number(dash.device.value);
 const dashDevice = () => App.devices.find((d) => d.id === deviceId());
-const setText = (el, text, kind = '') => { el.textContent = text; el.className = `status ${kind}`; };
+const setText = (el, text, kind = '') => { setRich(el, text); el.className = `status ${kind}`; };
 
 // ---------- Controller ----------
 function onDashDevices(devices) {
@@ -234,9 +234,9 @@ function showApplies() {
   zonePicks.hidden = !appliesZones();
   const hint = $('schedule-zones-hint');
   hint.hidden = false;
-  hint.textContent = !zones.length ? 'No zones yet: create zones on the Controls tab to schedule parts of your lights.'
+  setRich(hint, !zones.length ? 'No zones yet: create zones in **Zones** on the **Controls** tab to schedule parts of your lights.'
     : appliesZones() ? 'Only the ticked zones turn on and off; the rest of the lights are left as they are.'
-    : 'All of this controller\'s lights turn on and off.';
+    : 'All of this controller\'s lights turn on and off.');
 }
 appliesBtns.forEach((b) => b.addEventListener('click', () => {
   if (b.disabled) return;
@@ -259,7 +259,7 @@ function scheduleFor(s) {
 function scheduleChanged() {
   updateSummary();
   if (savedSchedule && JSON.stringify(currentSchedule()) !== savedSchedule) {
-    setText(dash.status, 'Unsaved changes: tap Save schedule to send them to the controller.');
+    setText(dash.status, 'Unsaved changes: tap **Save schedule** to send them to the controller.');
   } else if (dash.status.textContent.startsWith('Unsaved')) setText(dash.status, '');
 }
 
@@ -355,7 +355,7 @@ function openSchedule(s) {
   setDays(s?.days ?? EVERY_DAY);
   setApplies(s?.zones || null);
   fillZones(s?.timeZone || schedules[0]?.timeZone || detectedZone);
-  setText(dash.status, s && !s.syncedAt ? 'Saved in the app but not on the controller yet: tap Save schedule.' : '', s && !s.syncedAt ? 'warn' : '');
+  setText(dash.status, s && !s.syncedAt ? 'Saved in the app but not on the controller yet: tap **Save schedule**.' : '', s && !s.syncedAt ? 'warn' : '');
   savedSchedule = JSON.stringify(currentSchedule());
   dash.section.hidden = false;
   dash.create.hidden = true;
@@ -383,11 +383,11 @@ async function loadSchedules() {
     schedules = r.schedules;
   } catch (e) { schedules = []; setText(dash.listStatus, e.message, 'error'); }
   renderSchedules();
-  if (schedules.some((s) => !s.syncedAt)) setText(dash.listStatus, 'Some changes aren\'t on the controller yet: open a schedule and Save it again.', 'warn');
+  if (schedules.some((s) => !s.syncedAt)) setText(dash.listStatus, 'Some changes aren\'t on the controller yet: open a schedule in **Available Schedules** and tap **Save schedule** again.', 'warn');
 }
 
 function syncedText(r, what) {
-  if (!r.verified) return ['Sent, but the controller didn\'t confirm it. Check Config → Time & Macros in WLED, or Save again.', 'warn'];
+  if (!r.verified) return ['Sent, but the controller didn\'t confirm it. Check **Config → Time & Macros** in WLED, or tap **Save schedule** again.', 'warn'];
   return [`${what} The controller runs the active schedules by itself, even when this computer is off.${r.zone && !r.zone.exact ? ' ' + r.zone.label + '.' : ''}`, 'ok'];
 }
 

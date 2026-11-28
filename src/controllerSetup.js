@@ -83,7 +83,7 @@ async function uploadPresets(host, presetsText) {
   } catch {
     throw new wled.DeviceUnreachableError('it stopped responding while uploading the presets');
   }
-  if (res.status === 401) throw new wled.DeviceError('its settings are locked with a PIN. Unlock them in WLED (Config → Security & Updates) and try again');
+  if (res.status === 401) throw new wled.DeviceError('its settings are locked with a PIN. Unlock them in WLED (**Config → Security & Updates**) and try again');
   if (!res.ok) throw new wled.DeviceError(`it refused the presets file (HTTP ${res.status})`);
 }
 
@@ -98,7 +98,7 @@ async function setupController(device, { presetsText = null } = {}) {
     await wled.request(device.host, '/json/cfg', config);
   } catch (e) {
     if (/HTTP 401/.test(e.message)) {
-      throw new wled.DeviceError('its settings are locked with a PIN. Unlock them in WLED (Config → Security & Updates) and try again');
+      throw new wled.DeviceError('its settings are locked with a PIN. Unlock them in WLED (**Config → Security & Updates**) and try again');
     }
     throw e;
   }

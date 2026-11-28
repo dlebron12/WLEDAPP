@@ -11,7 +11,7 @@ const zoneEls = {
 let editingZoneId = null; // zone being edited, or null when creating
 
 const zoneColor = (d, z) => ZONE_COLORS[d.zones.findIndex((x) => x.id === z.id) % ZONE_COLORS.length];
-function setZoneStatus(text, kind = '') { zoneEls.status.textContent = text; zoneEls.status.className = `status ${kind}`; }
+function setZoneStatus(text, kind = '') { setRich(zoneEls.status, text); zoneEls.status.className = `status ${kind}`; }
 
 // "in Strip 1" / "across Strips 1–2"
 function zoneStrips(d, start, end) {
@@ -178,12 +178,12 @@ zoneEls.form.addEventListener('submit', async (e) => {
     closeZoneForm();
     await App.reloadDevices();
     if (creating && selectTarget(`z${z.id}`)) {
-      setZoneStatus(`Zone "${z.name}" created and chosen above: set its default look, then Save and Apply.`, 'ok');
+      setZoneStatus(`Zone "${z.name}" created and chosen above: set its default look, then tap **Save** and **Apply**.`, 'ok');
     } else {
-      setZoneStatus(`Zone "${z.name}" saved. Apply to send the change to the lights.`, 'ok');
+      setZoneStatus(`Zone "${z.name}" saved. Tap **Apply** to send the change to the lights.`, 'ok');
     }
   } catch (err) {
-    zoneEls.error.textContent = err.message;
+    setRich(zoneEls.error, err.message);
   } finally {
     zoneEls.save.disabled = false;
   }
@@ -196,7 +196,7 @@ async function deleteZone(z) {
     await api(`/api/devices/${currentDevice().id}/zones/${z.id}`, { method: 'DELETE' });
     await App.reloadDevices();
     loadSettings().catch(() => {});
-    setZoneStatus(`Zone "${z.name}" deleted. Apply to update the lights.`, 'ok');
+    setZoneStatus(`Zone "${z.name}" deleted. Tap **Apply** to update the lights.`, 'ok');
   } catch (err) {
     setZoneStatus(err.message, 'error');
   }
