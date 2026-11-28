@@ -10,7 +10,7 @@ const dash = {
   enabled: $('schedule-enabled'), start: $('schedule-start'), end: $('schedule-end'),
   days: $('schedule-days'), tz: $('schedule-tz'), tzNote: $('schedule-tz-note'),
   summary: $('schedule-summary'), status: $('schedule-status'), save: $('schedule-save'),
-  name: $('schedule-name'), section: $('schedule-section'), title: $('schedule-title'),
+  allDay: $('schedule-allday'), name: $('schedule-name'), section: $('schedule-section'), title: $('schedule-title'),
   list: $('schedule-list'), listStatus: $('schedules-status'), create: $('schedule-create'),
 };
 
@@ -191,6 +191,7 @@ function updateSummary() {
   const days = getDays();
   if (!dash.enabled.checked) { dash.summary.textContent = 'Paused: this schedule is saved but doesn\'t turn the lights on or off.'; return; }
   if (!days) { dash.summary.textContent = 'Choose at least one day.'; return; }
+  if (dash.allDay.checked) { dash.summary.textContent = `${daysText(days)}: on all day, from midnight to midnight.`; return; }
   const overnight = dash.end.value && dash.start.value && dash.end.value <= dash.start.value;
   dash.summary.textContent = `${daysText(days)}: on at ${timeText(dash.start.value)}, off at ${timeText(dash.end.value)}` +
     `${overnight ? ' the next morning' : ''}.`;
@@ -245,7 +246,7 @@ appliesBtns.forEach((b) => b.addEventListener('click', () => {
 }));
 
 const currentSchedule = () => ({
-  name: dash.name.value.trim(), enabled: dash.enabled.checked, start: dash.start.value, end: dash.end.value,
+  name: dash.name.value.trim(), enabled: dash.enabled.checked, allDay: dash.allDay.checked, start: dash.start.value, end: dash.end.value,
   days: getDays(), timeZone: dash.tz.value, zones: appliesZones() ? pickedZones() : null,
 });
 
@@ -263,6 +264,7 @@ function scheduleChanged() {
 }
 
 function scheduleWhen(s) {
+  if (s.allDay) return `All day · ${daysText(s.days)}`;
   const overnight = s.end <= s.start;
   return `${timeText(s.start)} – ${timeText(s.end)}${overnight ? ' (next day)' : ''} · ${daysText(s.days)}`;
 }
@@ -346,8 +348,10 @@ function openSchedule(s) {
   dash.title.textContent = s ? `Edit “${s.name}”` : 'New schedule';
   dash.name.value = s?.name || '';
   dash.enabled.checked = s ? s.enabled : true;
-  dash.start.value = s?.start || '18:00';
-  dash.end.value = s?.end || '23:00';
+  dash.allDay.checked = Boolean(s?.allDay);
+  showTimes();
+  dash.start.value = s && !s.allDay ? s.start : '18:00';
+  dash.end.value = s && !s.allDay ? s.end : '23:00';
   setDays(s?.days ?? EVERY_DAY);
   setApplies(s?.zones || null);
   fillZones(s?.timeZone || schedules[0]?.timeZone || detectedZone);
@@ -406,6 +410,8 @@ async function deleteSchedule(s) {
 dash.enabled.addEventListener('change', scheduleChanged);
 dash.tz.addEventListener('change', () => { scheduleChanged(); describeZone(); });
 dash.create.addEventListener('click', () => openSchedule(null));
+function showTimes() { $('schedule-times').hidden = dash.allDay.checked; }
+dash.allDay.addEventListener('change', () => { showTimes(); scheduleChanged(); });
 $('schedule-cancel').addEventListener('click', closeSchedule);
 
 $('schedule-form').addEventListener('submit', async (e) => {
@@ -415,7 +421,7 @@ $('schedule-form').addEventListener('submit', async (e) => {
   if (!body.name) { setText(dash.status, 'Give the schedule a name.', 'error'); dash.name.focus(); return; }
   if (body.zones && !body.zones.length) { setText(dash.status, 'Tick at least one zone, or choose Whole controller.', 'error'); return; }
   if (!body.days) { setText(dash.status, 'Choose at least one day.', 'error'); return; }
-  if (body.start === body.end) { setText(dash.status, 'The on and off times must be different.', 'error'); return; }
+  if (!body.allDay && body.start === body.end) { setText(dash.status, 'The on and off times must be different.', 'error'); return; }
   dash.save.disabled = true;
   setText(dash.status, 'Sending the schedules to the controller…');
   const url = editingId ? `/api/devices/${d.id}/schedules/${editingId}` : `/api/devices/${d.id}/schedules`;

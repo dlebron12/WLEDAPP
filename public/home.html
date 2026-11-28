@@ -108,15 +108,22 @@
         <form id="schedule-form" novalidate>
           <label>Name <input type="text" id="schedule-name" maxlength="40" placeholder="e.g. Evenings" required></label>
           <div class="field">
-            <span class="label" id="applies-label">Applies to</span>
-            <div class="segmented" role="group" aria-labelledby="applies-label" id="schedule-applies">
-              <button type="button" data-applies="all" aria-pressed="true">Whole controller</button>
-              <button type="button" data-applies="zones" aria-pressed="false">Zones</button>
+            <div class="applies-row">
+              <strong id="applies-label">Applies to</strong>
+              <div class="segmented" role="group" aria-labelledby="applies-label" id="schedule-applies">
+                <button type="button" data-applies="all" aria-pressed="true">Whole controller</button>
+                <button type="button" data-applies="zones" aria-pressed="false">Zones</button>
+              </div>
             </div>
             <div class="zone-picks" id="schedule-zones" role="group" aria-label="Zones this schedule switches" hidden></div>
             <p class="hint" id="schedule-zones-hint" hidden></p>
           </div>
-          <div class="grid-2">
+          <label class="switch all-day">
+            <input type="checkbox" id="schedule-allday">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>All day</span>
+          </label>
+          <div class="grid-2" id="schedule-times">
             <label>Lights on <input type="time" id="schedule-start" value="18:00" required></label>
             <label>Lights off <input type="time" id="schedule-end" value="23:00" required></label>
           </div>

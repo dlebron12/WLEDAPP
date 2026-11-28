@@ -350,11 +350,11 @@ router.post('/:id/power', async (req, res) => {
 // A controller can have several named schedules. Every change re-sends all of them, since
 // they share the controller's timers and clock.
 const scheduleJson = (row) => row && {
-  id: row.id, name: row.name, enabled: Boolean(row.enabled), start: row.start_time, end: row.end_time,
+  id: row.id, name: row.name, enabled: Boolean(row.enabled), allDay: Boolean(row.all_day), start: row.start_time, end: row.end_time,
   days: row.days, timeZone: row.time_zone, zones: row.zones ? JSON.parse(row.zones) : null,
   syncedAt: row.synced_at, updatedAt: row.updated_at,
 };
-const scheduleRow = (s) => ({ ...s, enabled: s.enabled ? 1 : 0, zones: s.zones ? JSON.stringify(s.zones) : null });
+const scheduleRow = (s) => ({ ...s, enabled: s.enabled ? 1 : 0, allDay: s.allDay ? 1 : 0, zones: s.zones ? JSON.stringify(s.zones) : null });
 
 // Zone ids must be this controller's zones.
 function checkScheduleZones(s, device) {

@@ -27,13 +27,15 @@ function validateSchedule(body = {}) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name || name.length > 40) throw new Error('Give the schedule a name (up to 40 characters).');
   const enabled = Boolean(body.enabled);
-  const start = String(body.start || '');
-  const end = String(body.end || '');
+  // All day: on from midnight to midnight on the chosen days (the times are ignored).
+  const allDay = Boolean(body.allDay);
+  const start = allDay ? '00:00' : String(body.start || '');
+  const end = allDay ? '00:00' : String(body.end || '');
   const days = Number(body.days);
   const timeZone = String(body.timeZone || '');
   if (!TIME.test(start)) throw new Error('Choose a start time.');
   if (!TIME.test(end)) throw new Error('Choose an end time.');
-  if (start === end) throw new Error('The start and end times must be different.');
+  if (!allDay && start === end) throw new Error('The start and end times must be different.');
   if (!Number.isInteger(days) || days < 1 || days > EVERY_DAY) throw new Error('Choose at least one day.');
   if (!timezones.isValidZone(timeZone)) throw new Error('Choose a time zone.');
   // zones: null = the whole controller; otherwise the ids of the zones it switches.
@@ -44,7 +46,7 @@ function validateSchedule(body = {}) {
     }
     zones = [...new Set(body.zones)];
   }
-  return { name, enabled, start, end, days, timeZone, zones };
+  return { name, enabled, allDay, start, end, days, timeZone, zones };
 }
 
 // Ending at or before the start time means the lights stay on past midnight: they turn off the next day.
@@ -58,6 +60,14 @@ function timer(time, presetId, days) {
 
 // The timers for a schedule: [on, off].
 function scheduleTimers(schedule, ids) {
+  if (schedule.allDay) {
+    // On at midnight of each chosen day; off at midnight only after the last day of a run
+    // (chosen days in a row stay on). Every day = always on, so no off timer.
+    const offDays = nextDays(schedule.days) & ~schedule.days;
+    const timers = [timer('00:00', ids.on, schedule.days)];
+    if (offDays) timers.push(timer('00:00', ids.off, offDays));
+    return timers;
+  }
   const overnight = schedule.end <= schedule.start;
   return [
     timer(schedule.start, ids.on, schedule.days),

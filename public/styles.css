@@ -708,7 +708,11 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 .navy-rule { width: 100%; height: 3px; margin: 4px 0 0; border: 0; border-radius: 2px; background: var(--blue); }
 :root[data-theme="dark"] .navy-rule { background: #2b4f8a; } /* lighter so it shows on the navy panel */
 #schedules-title { margin: 0; font-size: 1.1rem; }
-#schedule-applies { display: flex; width: max-content; max-width: 100%; margin-bottom: 10px; }
+.applies-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+.applies-row strong { font-size: 0.95rem; color: var(--text); }
+#schedule-applies { display: flex; max-width: 100%; }
+.switch.all-day { justify-self: start; margin-bottom: 12px; color: var(--text); font-weight: 600; }
+#schedule-times[hidden] { display: none; }
 .zone-picks { display: grid; gap: 6px; }
 .zone-pick {
   display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;

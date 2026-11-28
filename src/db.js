@@ -161,6 +161,11 @@ const MIGRATIONS = [
     SELECT device_id, 'My schedule', enabled, start_time, end_time, days, time_zone, synced_at, updated_at FROM schedules;
   DROP TABLE schedules;
   `,
+
+  // 10: all-day schedules (on from midnight to midnight on the chosen days).
+  `
+  ALTER TABLE named_schedules ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -259,10 +264,10 @@ module.exports = {
   listSchedules: db.prepare('SELECT * FROM named_schedules WHERE device_id = ? ORDER BY start_time, id'),
   findSchedule: db.prepare('SELECT * FROM named_schedules WHERE id = ? AND device_id = ?'),
   insertSchedule: db.prepare(`
-    INSERT INTO named_schedules (device_id, name, enabled, start_time, end_time, days, time_zone, zones)
-    VALUES (@deviceId, @name, @enabled, @start, @end, @days, @timeZone, @zones)`),
+    INSERT INTO named_schedules (device_id, name, enabled, all_day, start_time, end_time, days, time_zone, zones)
+    VALUES (@deviceId, @name, @enabled, @allDay, @start, @end, @days, @timeZone, @zones)`),
   updateSchedule: db.prepare(`
-    UPDATE named_schedules SET name = @name, enabled = @enabled, start_time = @start, end_time = @end,
+    UPDATE named_schedules SET name = @name, enabled = @enabled, all_day = @allDay, start_time = @start, end_time = @end,
       days = @days, time_zone = @timeZone, zones = @zones, updated_at = datetime('now') WHERE id = @id AND device_id = @deviceId`),
   deleteSchedule: db.prepare('DELETE FROM named_schedules WHERE id = ? AND device_id = ?'),
   // The controller has one clock: every schedule on it uses the time zone saved last.
