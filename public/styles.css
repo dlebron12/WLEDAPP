@@ -702,3 +702,51 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 #dash-zones-status:empty { display: none; }
 #dash-zones-status { margin: 0; }
 #dash-zones-empty[hidden], #dash-zones-manage[hidden] { display: none; }
+
+
+/* ================= Light mode: buttons darker toward their edges and corners ================= */
+/* Gold (filled) buttons: lighter in the middle, deeper amber at the edges, like Get Started. */
+:root[data-theme="light"] button.primary,
+:root[data-theme="light"] button[type="submit"]:not(.secondary),
+:root[data-theme="light"] .segmented button[aria-pressed="true"],
+:root[data-theme="light"] .days button[aria-pressed="true"] {
+  background: radial-gradient(ellipse at 50% 42%, #f8d8a3 0%, #efc07b 52%, #cf9850 100%);
+  box-shadow: inset 0 0 12px rgba(122, 74, 12, 0.32), inset 0 0 0 1px rgba(122, 74, 12, 0.22);
+  border-color: transparent;
+}
+/* Outlined (white) buttons: a faint warm shade toward the edges. */
+:root[data-theme="light"] button.secondary {
+  background: radial-gradient(ellipse at 50% 42%, #ffffff 0%, #fdf8ef 55%, #efe1c8 100%);
+  box-shadow: inset 0 0 10px rgba(122, 90, 40, 0.14);
+}
+:root[data-theme="light"] button.primary:not(:disabled):hover,
+:root[data-theme="light"] button[type="submit"]:not(.secondary):not(:disabled):hover,
+:root[data-theme="light"] button.secondary:not(:disabled):hover { filter: brightness(1.04); }
+:root[data-theme="light"] button.primary:not(:disabled):active,
+:root[data-theme="light"] button[type="submit"]:not(.secondary):not(:disabled):active {
+  box-shadow: inset 0 0 16px rgba(122, 74, 12, 0.45), inset 0 0 0 1px rgba(122, 74, 12, 0.3);
+}
+
+
+/* ================= Dark mode: buttons darker toward their edges and corners ================= */
+:root[data-theme="dark"] button.primary,
+:root[data-theme="dark"] button[type="submit"]:not(.secondary),
+:root[data-theme="dark"] .segmented button[aria-pressed="true"],
+:root[data-theme="dark"] .days button[aria-pressed="true"] {
+  background: radial-gradient(ellipse at 50% 42%, #f8d8a3 0%, #efc07b 52%, #c38c45 100%);
+  box-shadow: inset 0 0 12px rgba(90, 52, 6, 0.42), inset 0 0 0 1px rgba(90, 52, 6, 0.3);
+  border-color: transparent;
+}
+/* Outlined buttons: navy, darker toward the edges, with a faint gold edge. */
+:root[data-theme="dark"] button.secondary {
+  background: radial-gradient(ellipse at 50% 42%, #243463 0%, #182447 55%, #0c1328 100%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(239, 192, 123, 0.35);
+  border-color: transparent;
+}
+:root[data-theme="dark"] button.primary:not(:disabled):hover,
+:root[data-theme="dark"] button[type="submit"]:not(.secondary):not(:disabled):hover,
+:root[data-theme="dark"] button.secondary:not(:disabled):hover { filter: brightness(1.08); }
+:root[data-theme="dark"] button.primary:not(:disabled):active,
+:root[data-theme="dark"] button[type="submit"]:not(.secondary):not(:disabled):active {
+  box-shadow: inset 0 0 16px rgba(90, 52, 6, 0.55), inset 0 0 0 1px rgba(90, 52, 6, 0.38);
+}
