@@ -24,7 +24,18 @@ function setStatus(text, kind = '') {
 
 // ---------- Controller selection ----------
 const currentDevice = () => App.devices.find((d) => String(d.id) === els.device.value);
-const settingsUrl = (suffix = 'settings') => `/api/devices/${els.device.value}/strips/${els.strip.value}/${suffix}`;
+// The Strip dropdown holds strips ("all", "1", "2", …) and zones ("z4" = zone id 4).
+const selectedZoneId = () => (els.strip.value.startsWith('z') ? Number(els.strip.value.slice(1)) : null);
+const selectedZone = () => currentDevice().zones.find((z) => z.id === selectedZoneId());
+const settingsUrl = (suffix = 'settings') => (selectedZoneId()
+  ? `/api/devices/${els.device.value}/zones/${selectedZoneId()}/${suffix}`
+  : `/api/devices/${els.device.value}/strips/${els.strip.value}/${suffix}`);
+// "strip 2", "all strips", "zone "Front door""
+function targetName() {
+  if (els.strip.value === 'all') return 'all strips';
+  const z = selectedZone();
+  return z ? `zone "${z.name}"` : `strip ${els.strip.value}`;
+}
 
 // Saves the selection so Controls opens on this controller next time (on any browser).
 function rememberSelection() {
@@ -67,7 +78,14 @@ function onDevicesChanged(devices) {
   const d = currentDevice();
   const key = JSON.stringify({ id: d.id, stripLengths: d.stripLengths });
   showDeviceInfo();
-  if (key === shownDevice) return;
+  renderZones();
+  if (key === shownDevice) {
+    // Same controller and strips: zones may have changed. Refresh the list, keeping the choice.
+    const before = els.strip.value;
+    showStrips(before);
+    if (els.strip.value !== before) loadSettings().catch((e) => setStatus(e.message, 'error'));
+    return;
+  }
   shownDevice = key;
   showStrips();
   loadSettings().catch((e) => setStatus(e.message, 'error'));
@@ -78,8 +96,8 @@ function showDeviceInfo() {
   $('device-info').textContent = `${stripSummary(currentDevice())} total`;
 }
 
-// Fills the Strip dropdown for the selected controller.
-function showStrips() {
+// Fills the Strip dropdown for the selected controller: strips, then its zones.
+function showStrips(keep = null) {
   const d = currentDevice();
   els.strip.innerHTML = '';
   if (d.stripCount > 1) els.strip.add(new Option('All strips', 'all'));
@@ -88,8 +106,16 @@ function showStrips() {
     els.strip.add(new Option(`Strip ${i + 1}: ${fmt(len)} lights (${fmt(first)}–${fmt(first + len - 1)})`, i + 1));
     first += len;
   });
-  els.strip.value = '1';
-  $('strip-field').hidden = d.stripCount === 1;
+  if (d.zones.length) {
+    const group = document.createElement('optgroup');
+    group.label = 'Zones';
+    for (const z of d.zones) group.appendChild(new Option(`Zone: ${z.name} (lights ${fmt(z.start)}–${fmt(z.end)})`, `z${z.id}`));
+    els.strip.appendChild(group);
+  }
+  const values = [...els.strip.options].map((o) => o.value);
+  els.strip.value = keep && values.includes(keep) ? keep : '1';
+  $('strip-field').hidden = d.stripCount === 1 && !d.zones.length;
+  $('strip-label').textContent = d.zones.length ? 'Strip or zone' : 'Strip';
 }
 
 // "each bulb ≈ 12 lights" for the selected strip (or the range across all strips).
@@ -99,7 +125,8 @@ function updateScale() {
     $('preview-scale').textContent = '· the first 25 lights';
     return;
   }
-  const lens = els.strip.value === 'all' ? d.stripLengths : [d.stripLengths[els.strip.value - 1]];
+  const z = selectedZone();
+  const lens = z ? [z.end - z.start + 1] : els.strip.value === 'all' ? d.stripLengths : [d.stripLengths[els.strip.value - 1]];
   const per = (len) => { const v = len / GRID; return Number.isInteger(v) ? v : Number(v.toFixed(1)); };
   const lo = per(Math.min(...lens));
   const hi = per(Math.max(...lens));
@@ -115,7 +142,8 @@ async function loadSettings() {
   rpShown = null;
   syncInputs();
   els.settings.disabled = false;
-  const which = els.strip.value === 'all' ? 'Strip 1 settings shown; Save/Apply will set every strip.' : '';
+  const which = els.strip.value === 'all'
+    ? `Strip 1 settings shown; Save/Apply will set every strip${currentDevice().zones.length ? ' (zones keep their own looks)' : ''}.` : '';
   updateStatus([savedAt ? `Saved settings loaded (${savedAt} UTC).` : 'No saved settings yet: showing defaults.', which].join(' ').trim());
 }
 
@@ -137,6 +165,7 @@ function showSelectedDevice() {
   const d = currentDevice();
   shownDevice = JSON.stringify({ id: d.id, stripLengths: d.stripLengths });
   showDeviceInfo();
+  renderZones();
   showStrips();
   loadSettings().catch((e) => setStatus(e.message, 'error'));
 }
@@ -245,7 +274,8 @@ $('save').addEventListener('click', async () => {
     const { settings: s, savedAt } = await api(settingsUrl(), { method: 'PUT', body: settings });
     settings = s;
     savedJson = JSON.stringify(s);
-    setStatus(`Saved${els.strip.value === 'all' ? ' to all strips' : ''} (${savedAt} UTC).`, 'ok');
+    setStatus(`Saved${els.strip.value === 'all' ? ' to all strips' : selectedZone() ? ` for zone "${selectedZone().name}"` : ''} (${savedAt} UTC).`, 'ok');
+    if (selectedZone() && !selectedZone().hasLook) App.reloadDevices().catch(() => {});
   } catch (e) { setStatus(e.message, 'error'); }
 });
 
@@ -255,7 +285,7 @@ $('apply').addEventListener('click', async () => {
   setStatus('Sending to the controller…');
   try {
     const r = await api(settingsUrl('apply'), { method: 'POST', body: settings });
-    let msg = els.strip.value === 'all' ? 'Applied to all strips.' : `Applied to strip ${els.strip.value}.`;
+    let msg = `Applied to ${targetName()}.`;
     if (r.movedTo) {
       // The router gave the controller a new IP address: we found it and saved the new one.
       msg += ` The controller had moved to ${r.movedTo}; the app updated it.`;

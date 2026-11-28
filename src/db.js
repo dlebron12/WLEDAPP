@@ -123,6 +123,22 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN house_photo TEXT;                       -- file name in data/uploads
   ALTER TABLE users ADD COLUMN house_lines TEXT;                       -- JSON [[[x, y], …], …], x and y from 0 to 1
   `,
+
+  // 8: zones: ranges of lights (whole-controller numbering) controlled separately, each with its
+  //    own look. applied_layout = the strips-and-zones layout the controller last got from the app.
+  `
+  CREATE TABLE zones (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    name        TEXT    NOT NULL,
+    start_light INTEGER NOT NULL,          -- first light, 1-based, counted across all strips
+    end_light   INTEGER NOT NULL,          -- last light (inclusive)
+    settings    TEXT,                      -- JSON look, like a strip's; NULL until saved
+    updated_at  TEXT,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE devices ADD COLUMN applied_layout TEXT;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -135,9 +151,12 @@ for (let v = version; v < MIGRATIONS.length; v++) {
 
 // Devices with their strips. strip_lengths is a JSON array in strip order, e.g. [300, 250].
 const DEVICE_SELECT = `
-  SELECT d.id, d.name, d.host, d.mdns, d.mac, d.configured_at, d.configured_lengths,
+  SELECT d.id, d.name, d.host, d.mdns, d.mac, d.configured_at, d.configured_lengths, d.applied_layout,
          (SELECT json_group_array(length) FROM (
-            SELECT length FROM strips WHERE device_id = d.id ORDER BY strip_number)) AS strip_lengths
+            SELECT length FROM strips WHERE device_id = d.id ORDER BY strip_number)) AS strip_lengths,
+         (SELECT json_group_array(json_object('id', id, 'name', name, 'start', start_light, 'end', end_light,
+                                              'hasLook', settings IS NOT NULL)) FROM (
+            SELECT * FROM zones WHERE device_id = d.id ORDER BY start_light)) AS zones
   FROM devices d`;
 
 // Turns a row into the shape the API returns.
@@ -151,6 +170,8 @@ function toDevice(row) {
     configuredAt: row.configured_at,
     setupCurrent: Boolean(row.configured_at) && row.configured_lengths === JSON.stringify(stripLengths),
     stripCount: stripLengths.length,
+    zones: JSON.parse(row.zones).map((z) => ({ ...z, hasLook: Boolean(z.hasLook) })),
+    appliedLayout: row.applied_layout,
     totalLights: stripLengths.reduce((a, b) => a + b, 0),
   };
 }
@@ -200,6 +221,15 @@ module.exports = {
   updateHost: db.prepare('UPDATE devices SET host = ? WHERE id = ?'),
   markConfigured: db.prepare("UPDATE devices SET configured_at = datetime('now'), configured_lengths = ? WHERE id = ?"),
   deleteDevice: db.prepare('DELETE FROM devices WHERE id = ? AND user_id = ?'),
+
+  findZone: db.prepare('SELECT * FROM zones WHERE id = ? AND device_id = ?'),
+  insertZone: db.prepare('INSERT INTO zones (device_id, name, start_light, end_light) VALUES (?, ?, ?, ?)'),
+  updateZone: db.prepare('UPDATE zones SET name = ?, start_light = ?, end_light = ? WHERE id = ? AND device_id = ?'),
+  deleteZone: db.prepare('DELETE FROM zones WHERE id = ? AND device_id = ?'),
+  saveZoneSettings: db.prepare("UPDATE zones SET settings = ?, updated_at = datetime('now') WHERE id = ?"),
+  listZoneSettings: db.prepare('SELECT id, settings FROM zones WHERE device_id = ?'),
+  listStripSettings: db.prepare('SELECT strip_number, settings FROM strips WHERE device_id = ?'),
+  setAppliedLayout: db.prepare('UPDATE devices SET applied_layout = ? WHERE id = ?'),
 
   getStripSettings: db.prepare(
     'SELECT settings, updated_at FROM strips WHERE device_id = ? AND strip_number = ? AND settings IS NOT NULL'

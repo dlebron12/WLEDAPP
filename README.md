@@ -8,7 +8,8 @@ Light Ops Permanent Lighting's web app for controlling WLED light controllers on
   controller, 2. set it up), then Settings (3. appearance, 4. house type). It can be skipped, and
   restarted from Settings.
 - **Dashboard tab**: the controller in use (shared with Controls) with its status (online, firmware,
-  Wi-Fi signal, its clock), an **On/Off** button, and a **Schedule**: lights-on and lights-off times,
+  Wi-Fi signal, its clock), an **On/Off** button, its **Zones** (an on/off switch each, and **Edit preset**,
+  which opens the zone on Controls), and a **Schedule**: lights-on and lights-off times,
   days of the week, and the time zone (detected from the phone). See "Schedules" below.
 - **Settings tab**: **Appearance** (Automatic, following the phone or computer, or always Light or always
   Dark: Option C's light and dark versions; tap a choice, then **Apply**), **House type** for the
@@ -21,7 +22,8 @@ Light Ops Permanent Lighting's web app for controlling WLED light controllers on
   all strips), choose an effect (Individual Light, Solid, Blink, Twinkle, Colorful, Repeated Pattern),
   adjust color/brightness/speed, watch a live preview of 25 lights (as a 5×5 grid or along a
   house's roofline), then **Save** the settings or **Apply** them to
-  the lights.
+  the lights. Below the preview, **Zones**: ranges of lights (e.g. "Front door", lights 100–150) with
+  their own look, chosen in the same Strip list and shown on a light "thread" of the controller.
 
 The app must run on a computer on the same Wi-Fi as your WLED controllers.
 
@@ -121,6 +123,12 @@ phone back to the home Wi-Fi afterwards.
 | GET    | `/api/devices/:id/strips/:strip/settings` | | Saved settings (or defaults) |
 | PUT    | `/api/devices/:id/strips/:strip/settings` | settings | Save settings     |
 | POST   | `/api/devices/:id/strips/:strip/apply` | settings | Send settings to the WLED device |
+| POST   | `/api/devices/:id/zones` | `{ name, start, end }` | Create a zone (lights numbered 1 to the total, across strips) |
+| PUT    | `/api/devices/:id/zones/:zone` | same | Edit a zone |
+| DELETE | `/api/devices/:id/zones/:zone` |  | Delete a zone |
+| GET/PUT | `/api/devices/:id/zones/:zone/settings` | settings | A zone's saved look |
+| POST   | `/api/devices/:id/zones/:zone/apply` | settings | Send a look to the zone |
+| POST   | `/api/devices/:id/zones/:zone/power` | `{ on }` | Turn one zone on or off |
 | GET    | `/api/devices/:id/status` |                 | Online?, on/off, brightness, firmware, clock, Wi-Fi |
 | POST   | `/api/devices/:id/power` | `{ on: true\|false }` | Turn the lights on or off |
 | GET    | `/api/devices/:id/schedule` |               | The saved schedule (or `null`) |
@@ -145,6 +153,16 @@ Settings: `{ effect, color: "#rrggbb", brightness: 1–255, speed: 0–255, pixe
 | Twinkle | effect 17 |
 | Colorful | effect 34 |
 | Repeated Pattern | per-LED colors (`seg.i`): a pattern of `num_lights_rp` (2, 3, 5 or 10) colors repeated along every light of the strip, sent 256 lights per request |
+
+### Zones → WLED segments
+Each zone is one WLED segment, and the parts of each strip outside the zones are segments too
+(a strip with a zone in the middle becomes two segments; a zone may cross from one strip into the
+next). Zones can't overlap. Every Apply sends the whole layout (each segment's start and stop, and
+removes leftover segments), so segment numbers on the controller match the app; when the layout has
+changed since the last Apply, every strip and zone is re-sent with its saved look. Per-light looks
+(Individual Light, Repeated Pattern) are worked out along the whole strip or zone, so a strip split by
+a zone keeps one continuous pattern. The controller's segment limit (`leds.maxseg`, 16 or 32) caps
+strips + zones; the app says so when it's reached.
 
 ### Schedules
 The schedule runs on the controller itself (WLED's time-controlled presets), so it works when this
@@ -177,6 +195,8 @@ Rules: usernames are 3–32 characters (letters, numbers, `_ . -`) and unique re
 - `devices`: `id`, `user_id`, `name`, `host` (controller IP), `mdns` (`.local` name), `mac`, `created_at`,
   `configured_at` / `configured_lengths` (last Set up controller, and the strips it wrote)
 - `strips`: `device_id`, `strip_number`, `length`, `settings` (JSON, empty until saved), `updated_at`
+- `zones`: `id`, `device_id`, `name`, `start_light`, `end_light` (1-based, inclusive, across strips),
+  `settings` (JSON look, empty until saved), `updated_at`; `devices.applied_layout` = the layout last sent
 - `schedules`: `device_id`, `enabled`, `start_time`, `end_time`, `days`, `time_zone`, `synced_at` (last written
   to the controller and confirmed), `updated_at`
 

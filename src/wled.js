@@ -105,49 +105,93 @@ function repeatedColors(pattern, n, length) {
   return Array.from({ length }, (_, k) => pattern[k % n].slice(1).toUpperCase());
 }
 
-// Builds the JSON bodies to POST to /json/state, in order, for a device and a list of
-// { number, settings } strips. Strip N is WLED segment N-1; it starts where strip N-1 ends.
+// ---------- Layout: strips and zones as WLED segments ----------
+// Zones are ranges of lights in whole-controller numbering (1 to the total, across strips).
+// Each zone is one WLED segment; the parts of each strip outside the zones are segments too.
+// A piece is { start, stop (exclusive, 0-based light indexes), key: 'strip:N' | 'zone:ID',
+// ownerStart, ownerLen } where owner is the whole strip or zone the piece belongs to, so
+// per-light colors are worked out along the whole strip and then cut to each piece.
+function buildLayout(stripLengths, zones = []) {
+  const offsets = stripOffsets(stripLengths);
+  const total = stripLengths.reduce((a, b) => a + b, 0);
+  const zs = zones
+    .map((z) => ({ key: `zone:${z.id}`, a: z.start - 1, b: z.end }))
+    .filter((z) => z.a >= 0 && z.b <= total && z.a < z.b)
+    .sort((x, y) => x.a - y.a);
+  const pieces = zs.map((z) => ({ start: z.a, stop: z.b, key: z.key, ownerStart: z.a, ownerLen: z.b - z.a }));
+  stripLengths.forEach((len, i) => {
+    const s = offsets[i];
+    const e = s + len;
+    const piece = (start, stop) => pieces.push({ start, stop, key: `strip:${i + 1}`, ownerStart: s, ownerLen: len });
+    let c = s;
+    for (const z of zs) {
+      if (z.b <= c || z.a >= e) continue;
+      if (z.a > c) piece(c, z.a);
+      c = Math.max(c, z.b);
+    }
+    if (c < e) piece(c, e);
+  });
+  return pieces.sort((x, y) => x.start - y.start);
+}
+
+// A short fingerprint of a layout, to know whether the controller has the current one.
+const layoutSignature = (layout) => JSON.stringify(layout.map((p) => [p.start, p.stop, p.key]));
+
+// The segment settings for one piece (effect, color, brightness, speed).
+function pieceSegment(p, id, s) {
+  const seg = { id, start: p.start, stop: p.stop, on: true, bri: s.brightness };
+  if (s.effect === 'individual' || s.effect === 'repeated') {
+    seg.fx = EFFECTS.solid; // per-LED colors are sent in the following requests
+  } else {
+    seg.fx = EFFECTS[s.effect];
+    seg.frz = false; // un-freeze in case Individual Light was used before
+    seg.sx = s.speed;
+    seg.col = [hexToRgb(s.color)];
+  }
+  return seg;
+}
+
+// Individual Light colors for one piece: the 25 colors spread along the whole owner, cut to the piece.
+function pieceRanges(p, s) {
+  const lo = p.start - p.ownerStart;
+  const hi = p.stop - p.ownerStart;
+  const all = pixelRanges(s.pixels, p.ownerLen);
+  const out = [];
+  for (let k = 0; k < all.length; k += 3) {
+    const a = Math.max(all[k], lo);
+    const b = Math.min(all[k + 1], hi);
+    if (a < b) out.push(a - lo, b - lo, all[k + 2]);
+  }
+  return out;
+}
+
+// Builds the JSON bodies to POST to /json/state, in order. Every request carries the whole
+// layout (each segment's start and stop, and leftover segments deleted), so segment numbers on
+// the controller always match the app's layout. Pieces get their settings when they are a
+// target, or always when `full` (the layout changed, so every piece is re-sent).
+// settingsFor(key) returns the settings for a strip or zone.
 // WLED ignores per-LED colors sent in the same request that turns the lights on,
 // so Individual Light colors go in a second request.
-function buildRequests(device, strips, { removeExtraSegments = false, maxSegments = 16 } = {}) {
-  const lengths = device.stripLengths;
-  const offsets = stripOffsets(lengths);
-  const segs = strips.map(({ number, settings: s }) => {
-    const seg = {
-      id: number - 1,
-      start: offsets[number - 1],
-      stop: offsets[number - 1] + lengths[number - 1],
-      on: true,
-      bri: s.brightness,
-    };
-    if (s.effect === 'individual' || s.effect === 'repeated') {
-      seg.fx = EFFECTS.solid; // per-LED colors are sent in the following requests
-    } else {
-      seg.fx = EFFECTS[s.effect];
-      seg.frz = false; // un-freeze in case Individual Light was used before
-      seg.sx = s.speed;
-      seg.col = [hexToRgb(s.color)];
-    }
-    return seg;
-  });
-  if (removeExtraSegments) {
-    // Delete leftover segments beyond the configured strips (stop: 0 deletes a segment).
-    for (let id = lengths.length; id < maxSegments; id++) segs.push({ id, stop: 0 });
-  }
-
+function buildRequests(layout, settingsFor, { targets = new Set(), full = false, maxSegments = 16 } = {}) {
+  const sent = layout.map((p) => (full || targets.has(p.key) ? settingsFor(p.key) : null));
+  const segs = layout.map((p, id) => (sent[id] ? pieceSegment(p, id, sent[id]) : { id, start: p.start, stop: p.stop }));
+  for (let id = layout.length; id < maxSegments; id++) segs.push({ id, stop: 0 }); // stop: 0 deletes a segment
   const requests = [{ on: true, bri: 255, seg: segs }];
-  const individual = strips
-    .filter(({ settings }) => settings.effect === 'individual')
-    .map(({ number, settings }) => ({ id: number - 1, i: pixelRanges(settings.pixels, lengths[number - 1]) }));
+
+  const individual = layout
+    .map((p, id) => (sent[id]?.effect === 'individual' ? { id, i: pieceRanges(p, sent[id]) } : null))
+    .filter(Boolean);
   if (individual.length) requests.push({ seg: individual });
 
   // Repeated Pattern: every light gets its color, in chunks of LED_CHUNK per request.
-  for (const { number, settings } of strips.filter((x) => x.settings.effect === 'repeated')) {
-    const colors = repeatedColors(settings.pattern, settings.num_lights_rp, lengths[number - 1]);
+  layout.forEach((p, id) => {
+    const s = sent[id];
+    if (s?.effect !== 'repeated') return;
+    const colors = repeatedColors(s.pattern, s.num_lights_rp, p.ownerLen).slice(p.start - p.ownerStart, p.stop - p.ownerStart);
     for (let start = 0; start < colors.length; start += LED_CHUNK) {
-      requests.push({ seg: [{ id: number - 1, i: [start, ...colors.slice(start, start + LED_CHUNK)] }] });
+      requests.push({ seg: [{ id, i: [start, ...colors.slice(start, start + LED_CHUNK)] }] });
     }
-  }
+  });
   return requests;
 }
 
@@ -194,17 +238,21 @@ async function request(host, path, body) {
 }
 
 // Checks the controller's segment limit, then sends the requests one after another
-// (WLED handles sequential calls best).
-async function applyToDevice(device, strips, options = {}) {
+// (WLED handles sequential calls best). `appliedSignature` is the layout the controller last got
+// from the app: if it differs, every strip and zone is re-sent. Returns { warning, signature }.
+async function applyToDevice(device, { zones = [], targets = new Set(), settingsFor, appliedSignature = null }) {
   const info = await request(device.host, '/json/info');
   const maxSegments = info?.leds?.maxseg || 16;
-  if (device.stripCount > maxSegments) {
+  const layout = buildLayout(device.stripLengths, zones);
+  if (layout.length > maxSegments) {
     throw new DeviceError(
-      `this controller supports at most ${maxSegments} separately controlled ${maxSegments === 1 ? 'strip' : 'strips'}, ` +
-      `but ${device.stripCount} are set up. Reduce the number of strips with Edit`
+      `this controller can control at most ${maxSegments} separate sections, but these strips and zones need ` +
+      `${layout.length}. Remove a zone, or reduce the number of strips`
     );
   }
-  for (const body of buildRequests(device, strips, { ...options, maxSegments })) {
+  const signature = layoutSignature(layout);
+  const full = signature !== appliedSignature;
+  for (const body of buildRequests(layout, settingsFor, { targets, full, maxSegments })) {
     await request(device.host, '/json/state', body);
   }
   // Lights beyond the controller's configured LED count are ignored by WLED: tell the user.
@@ -213,10 +261,10 @@ async function applyToDevice(device, strips, options = {}) {
     ? `The app has ${device.totalLights.toLocaleString('en-US')} lights set up, but the controller is configured for ` +
       `${ledCount.toLocaleString('en-US')}. Make them match (Edit here, or LED Preferences in WLED).`
     : null;
-  return { warning };
+  return { warning, signature, layout };
 }
 
 module.exports = {
   EFFECTS, DEFAULT_SETTINGS, RP_OPTIONS, MAX_STRIPS, MAX_STRIP_LENGTH, DeviceUnreachableError, DeviceError,
-  validateSettings, stripOffsets, pixelRanges, repeatedColors, buildRequests, isLocalHost, applyToDevice, request, looksLikeWled,
+  validateSettings, stripOffsets, pixelRanges, repeatedColors, buildLayout, layoutSignature, buildRequests, isLocalHost, applyToDevice, request, looksLikeWled,
 };

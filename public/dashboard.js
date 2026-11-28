@@ -50,6 +50,7 @@ function showDevice() {
   dash.online.className = 'pill';
   dash.power.disabled = true;
   setText(dash.powerStatus, '');
+  renderDashZones(null);
   refreshStatus();
   loadSchedule();
 }
@@ -90,6 +91,7 @@ async function refreshStatus() {
   dash.online.textContent = s.online ? 'Online' : 'Offline';
   dash.online.className = `pill ${s.online ? 'ok' : 'off'}`;
   showFacts(d, s);
+  renderDashZones(s.online ? s.zones : null);
   dash.power.disabled = !s.online;
   if (s.online) {
     showPower(s.on);
@@ -246,4 +248,58 @@ $('schedule-form').addEventListener('submit', async (e) => {
   } finally {
     dash.save.disabled = false;
   }
+});
+
+// ---------- Zones ----------
+// Each zone: its color and range, an on/off switch, and Edit preset (opens it on Controls).
+// zoneStates: [{ id, on }] from the controller (on: null = not on the controller yet), or null
+// while checking / offline.
+function renderDashZones(zoneStates) {
+  const d = dashDevice();
+  const list = $('dash-zone-list');
+  list.innerHTML = '';
+  $('dash-zones-empty').hidden = d.zones.length > 0;
+  $('dash-zones-manage').hidden = !d.zones.length;
+  for (const z of d.zones) {
+    const state = zoneStates?.find((x) => x.id === z.id);
+    const li = document.createElement('li');
+    li.className = 'dash-zone';
+    li.style.setProperty('--zc', zoneColor(d, z));
+    li.innerHTML = `<span class="zone-swatch" aria-hidden="true"></span>
+      <div class="meta"><strong></strong><span class="hint"></span></div>
+      <label class="switch zone-switch"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span class="switch-text"></span></label>
+      <button type="button" class="secondary inline zone-edit">Edit preset</button>`;
+    li.querySelector('strong').textContent = z.name;
+    li.querySelector('.meta .hint').textContent = state && state.on === null
+      ? `Lights ${fmt(z.start)}–${fmt(z.end)} · not on the controller yet`
+      : `Lights ${fmt(z.start)}–${fmt(z.end)}`;
+    const box = li.querySelector('input');
+    const text = li.querySelector('.switch-text');
+    const show = (on) => { box.checked = on; text.textContent = on ? 'On' : 'Off'; li.classList.toggle('on', on); };
+    show(Boolean(state?.on));
+    box.disabled = !zoneStates; // checking, or the controller is offline
+    box.setAttribute('aria-label', `${z.name} on or off`);
+    box.addEventListener('change', async () => {
+      const on = box.checked;
+      show(on);
+      box.disabled = true;
+      setText($('dash-zones-status'), `Turning ${on ? 'on' : 'off'} "${z.name}"…`);
+      try {
+        await api(`/api/devices/${d.id}/zones/${z.id}/power`, { method: 'POST', body: { on } });
+        setText($('dash-zones-status'), '');
+        refreshStatus(); // the whole controller may have come on too
+      } catch (e) {
+        show(!on);
+        setText($('dash-zones-status'), e.message, 'error');
+      } finally {
+        box.disabled = false;
+      }
+    });
+    li.querySelector('.zone-edit').addEventListener('click', () => App.editZone(d.id, z.id));
+    list.appendChild(li);
+  }
+}
+$('dash-zones-manage').addEventListener('click', () => {
+  showTab('controls');
+  requestAnimationFrame(() => $('zones-section').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 });
