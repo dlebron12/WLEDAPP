@@ -390,16 +390,16 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- Grid / House view ----------
-// House view, Brick Home (default): House A ("Option A · Classic Colonial") from the Light
-// Preview Houses canvas. The 25 lights run along its roof edges, in the drawing's own 1000 x 640
-// coordinates: the main eaves and up and over the center gable, then the garage eave.
+// House view, Brick Home (default): the snowy brick ranch with a cream gable over the porch and a
+// one-car garage. The 25 lights run along its roof edges, in the drawing's own 1000 x 640
+// coordinates: the left eave, up and over the porch gable, then the right eave past the garage.
 // House view, My House: the user's photo, with the lights along the lines they marked on it in
 // Settings (points from 0 to 1 across and down the photo).
 const HOUSE_W = 1000;
 const HOUSE_H = 640;
 const ROOFLINES = [
-  [[162, 268], [258, 268], [278.5, 260.4], [403, 121.7], [527.8, 267.7], [647.6, 268]], // main house
-  [[644, 370], [884, 370]],                                                                // garage
+  // one run: left eave, up and over the porch gable, then the right eave past the garage
+  [[132, 342], [282, 342], [392, 210], [502, 342], [868, 342]],
 ];
 const previewPhoto = $('preview-photo');
 
