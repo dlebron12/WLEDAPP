@@ -78,6 +78,20 @@ the controller (its segment limit, usually 16 or 32), which is checked when appl
 "All strips" also removes any extra WLED segments beyond the configured strips. For Individual
 Light, the 25 preview bulbs are spread evenly along each strip.
 
+### Sign-in security
+- **Lockout:** 3 wrong passwords in a row lock the account for 15 minutes (even the right password is
+  refused until then). Unknown usernames get the same replies, so they can't be used to find accounts.
+  Wrong current passwords in **Settings → Account** count too, and a lock there signs the account out everywhere.
+- **Forgot password?** on the sign-in page: username + **recovery code** + new password. The recovery code
+  (e.g. `K7QM-2XPD-9RTA-4HWE`) is shown once after **Create account**, after a reset, or from
+  **Settings → Account → Create new recovery code**; only its hash is stored, and each code works once.
+  No code? **Get a reset code** prints an 8-digit one-time code (valid 15 minutes) in the terminal
+  running the app. A reset unlocks the account and signs out every other device.
+- **Unique accounts:** usernames are unique whatever their case (`Dana` = `dana`), checked by the app
+  and by a unique index in the database. A controller can be added once per account (same MAC or same address is refused).
+- Passwords: 8–128 characters, hashed with scrypt. Responses carry `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+
 ## Tool versions
 Exact versions are listed in `env.yaml` and enforced by:
 - `.nvmrc`: Node.js version (used by nvm)

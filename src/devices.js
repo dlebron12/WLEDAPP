@@ -76,6 +76,15 @@ function readDeviceBody(body = {}) {
   return { name, host, stripLengths, mdns, mac };
 }
 
+// Each controller can be added once per account: no two with the same MAC address or the same
+// IP address / .local name. Returns an error message, or null.
+function duplicateError(userId, { mac, host }, exceptId = null) {
+  if (mac && q.findDevicesByMac.all(userId, mac).some((d) => d.id !== exceptId)) return 'You already added this controller.';
+  const sameHost = q.findDevicesByHost.all(userId, host).find((d) => d.id !== exceptId);
+  if (sameHost) return `"${sameHost.name}" already uses the address ${host}.`;
+  return null;
+}
+
 router.get('/', (req, res) => {
   res.json(q.listDevices(req.user.id));
 });
@@ -83,9 +92,8 @@ router.get('/', (req, res) => {
 router.post('/', (req, res) => {
   let fields;
   try { fields = readDeviceBody(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
-  if (fields.mac && q.findDevicesByMac.get(req.user.id, fields.mac)) {
-    return res.status(409).json({ error: 'You already added this controller.' });
-  }
+  const dup = duplicateError(req.user.id, fields);
+  if (dup) return res.status(409).json({ error: dup });
   const id = q.saveDevice({ userId: req.user.id, ...fields });
   res.status(201).json(q.findDevice(id, req.user.id));
 });
@@ -102,6 +110,8 @@ router.put('/:id', (req, res) => {
   // Keep the MAC / mDNS name learned from discovery unless the form sends new ones.
   fields.mac = fields.mac || req.device.mac;
   fields.mdns = fields.mdns || req.device.mdns;
+  const dup = duplicateError(req.user.id, fields, req.device.id);
+  if (dup) return res.status(409).json({ error: dup });
   q.saveDevice({ id: req.device.id, userId: req.user.id, ...fields });
   res.json(q.findDevice(req.device.id, req.user.id));
 });

@@ -832,3 +832,30 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 :root[data-theme="dark"] button[type="submit"]:not(.secondary):not(:disabled):active {
   box-shadow: inset 0 0 16px rgba(90, 52, 6, 0.55), inset 0 0 0 1px rgba(90, 52, 6, 0.38);
 }
+
+/* ================= Sign in: forgot password and recovery codes ================= */
+#auth-form[hidden], #forgot-form[hidden], .tabs[hidden], .recovery-panel[hidden], .forgot-link[hidden] { display: none; }
+.forgot-link { justify-self: center; font-size: 0.95rem; }
+.auth-heading { margin: 0; font-size: 1.35rem; text-align: center; }
+.no-code { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.no-code button.secondary { margin-top: 0; }
+.message.ok { color: var(--ok); }
+.recovery-panel { display: grid; gap: 14px; }
+.recovery-panel button.secondary { margin-top: 0; width: 100%; }
+.recovery-code, .account-code {
+  margin: 0;
+  padding: 14px 10px;
+  border: 1px dashed var(--gold);
+  border-radius: 10px;
+  background: var(--bg);
+  text-align: center;
+  font: 600 1.25rem/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* easy to tell 8 from B */
+  letter-spacing: 0.06em;
+  user-select: all;
+}
+
+/* Settings → Account: change password and recovery code */
+.account-block { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.account-block h4 { margin: 0; font-size: 1.05rem; }
+.account-block .status { margin: 0; }
+.account-block .account-code[hidden] { display: none; }

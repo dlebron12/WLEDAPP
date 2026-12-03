@@ -100,6 +100,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   App.me = await api('/api/me');
   $('username').textContent = App.me.username;
   $('settings-username').textContent = App.me.username;
+  document.querySelector('#password-form [name=username]').value = App.me.username;
   window.Theme.set(App.me.theme); // the account's choice wins over what this device remembered
   App.settingsChanged();
   App.houseChanged();

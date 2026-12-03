@@ -11,7 +11,25 @@ const PUBLIC = path.join(__dirname, '..', 'public');
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
 const MIN_PASSWORD = 8;
+const MAX_PASSWORD = 128; // long enough for any passphrase; stops huge inputs from tying up hashing
 
+function passwordError(password) {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters.`;
+  if (password.length > MAX_PASSWORD) return `Password must be at most ${MAX_PASSWORD} characters.`;
+  return null;
+}
+
+app.disable('x-powered-by');
+// Basic browser protections: no framing (clickjacking), no MIME sniffing, no referrer sent to
+// other sites.
+app.use((_req, res, next) => {
+  res.set({
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+  next();
+});
 app.use(express.json({ limit: '2mb' })); // presets files can be large
 app.use(auth.loadUser);
 
@@ -40,30 +58,106 @@ app.post('/api/signup', (req, res) => {
   if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
     return res.status(400).json({ error: 'Username must be 3–32 characters: letters, numbers, _ . -' });
   }
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters.` });
+  const pwError = passwordError(password);
+  if (pwError) return res.status(400).json({ error: pwError });
+  // Usernames are unique whatever their case ("Dana" and "dana" are the same account). The
+  // database enforces it too, so two sign-ups at the same moment can't both succeed.
+  const taken = () => res.status(409).json({ error: 'That username is already taken.' });
+  if (q.findUserByUsername.get(username)) return taken();
+  const recoveryCode = auth.newRecoveryCode();
+  let userId;
+  try {
+    userId = q.insertUser.run(username, auth.hashPassword(password), auth.hashPassword(auth.normalizeCode(recoveryCode))).lastInsertRowid;
+  } catch (e) {
+    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') return taken();
+    throw e;
   }
-  if (q.findUserByUsername.get(username)) {
-    return res.status(409).json({ error: 'That username is already taken.' });
-  }
-  const { lastInsertRowid } = q.insertUser.run(username, auth.hashPassword(password));
-  q.setOnboardingStep.run(1, lastInsertRowid); // new accounts start the getting-started guide
-  auth.createSession(res, lastInsertRowid);
-  res.status(201).json({ username });
+  q.setOnboardingStep.run(1, userId); // new accounts start the getting-started guide
+  auth.createSession(res, userId);
+  res.status(201).json({ username, recoveryCode }); // shown once, on the next screen
 });
 
 app.post('/api/login', (req, res) => {
   const { username, password } = req.body || {};
-  if (typeof username !== 'string' || typeof password !== 'string') {
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || password.length > MAX_PASSWORD) {
     return res.status(400).json({ error: 'Username and password are required.' });
   }
   const user = q.findUserByUsername.get(username);
+  const locked = auth.lockedUntil(user, username);
+  if (locked) {
+    auth.verifyPassword(password, auth.DUMMY_HASH); // same timing as a real check
+    return res.status(429).json({ error: auth.lockedMessage(locked), locked: true });
+  }
   const ok = auth.verifyPassword(password, user ? user.password_hash : auth.DUMMY_HASH);
   if (!user || !ok) {
-    return res.status(401).json({ error: 'Incorrect username or password.' });
+    const f = auth.recordFailure(user, username);
+    if (f.lockedUntil) return res.status(429).json({ error: auth.lockedMessage(f.lockedUntil), locked: true });
+    return res.status(401).json({
+      error: f.left === 1
+        ? 'Incorrect username or password. 1 try left before this account is locked for 15 minutes.'
+        : 'Incorrect username or password.',
+    });
   }
+  auth.clearFailures(user);
   auth.createSession(res, user.id);
   res.json({ username: user.username });
+});
+
+// ---------- Forgot password ----------
+// Step 1 (optional): ask for a one-time reset code in the terminal running the app, for an
+// account without its recovery code. The reply is the same whether or not the username exists.
+app.post('/api/password/terminal-code', (req, res) => {
+  const username = req.body?.username;
+  if (typeof username !== 'string' || !username) return res.status(400).json({ error: 'Enter your username.' });
+  const user = q.findUserByUsername.get(username);
+  if (user && !auth.resetLockedUntil(user)) auth.issueTerminalCode(user);
+  res.json({ ok: true });
+});
+
+// Step 2: username + recovery code (or terminal code) + new password. Signs in, unlocks the
+// account, signs out every other device, and gives a new recovery code (the old one is used up).
+const unknownResetFailures = new Map(); // so unknown usernames lock the same way
+app.post('/api/password/reset', (req, res) => {
+  const { username, code, password } = req.body || {};
+  if (typeof username !== 'string' || !username || typeof code !== 'string' || !code) {
+    return res.status(400).json({ error: 'Enter your username and recovery code.' });
+  }
+  const pwError = passwordError(password);
+  if (pwError) return res.status(400).json({ error: pwError });
+
+  const user = q.findUserByUsername.get(username);
+  const key = username.toLowerCase();
+  const unknown = unknownResetFailures.get(key) || { count: 0, until: 0 };
+  const locked = user ? auth.resetLockedUntil(user) : (unknown.until > Date.now() ? unknown.until : 0);
+  const lockedReply = (until) => res.status(429).json({
+    error: `Too many incorrect codes. Try again in ${auth.minutesLeft(until)} minutes.`, locked: true,
+  });
+  if (locked) return lockedReply(locked);
+
+  if (!user || !auth.checkResetCode(user, code)) {
+    if (!user) auth.verifyPassword(auth.normalizeCode(code) || 'x', auth.DUMMY_HASH);
+    let f;
+    if (user) f = auth.recordResetFailure(user);
+    else {
+      unknown.count += 1;
+      unknownResetFailures.set(key, unknown);
+      if (unknownResetFailures.size > 10000) unknownResetFailures.delete(unknownResetFailures.keys().next().value);
+      f = unknown.count >= auth.MAX_FAILED_LOGINS
+        ? { lockedUntil: (Object.assign(unknown, { count: 0, until: Date.now() + auth.LOCK_MS }).until) }
+        : {};
+    }
+    if (f.lockedUntil) return lockedReply(f.lockedUntil);
+    return res.status(401).json({ error: 'That username and code don\'t match.' });
+  }
+
+  const recoveryCode = auth.newRecoveryCode();
+  q.db.transaction(() => {
+    q.setPassword.run(auth.hashPassword(password), user.id);
+    q.setRecoveryHash.run(auth.hashPassword(auth.normalizeCode(recoveryCode)), user.id);
+    q.deleteUserSessions.run(user.id);
+  })();
+  auth.createSession(res, user.id);
+  res.json({ username: user.username, recoveryCode });
 });
 
 app.post('/api/logout', (req, res) => {
@@ -74,7 +168,47 @@ app.post('/api/logout', (req, res) => {
 app.get('/api/me', (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
   const { id, username, created_at: createdAt, selected_device_id: selectedDeviceId, theme } = req.user;
-  res.json({ id, username, createdAt, selectedDeviceId, theme, onboardingStep: req.user.onboarding_step, house: houseJson(req.user) });
+  res.json({ id, username, createdAt, selectedDeviceId, theme, onboardingStep: req.user.onboarding_step, house: houseJson(req.user),
+    hasRecoveryCode: Boolean(req.user.has_recovery) });
+});
+
+// ---------- Account: change password, new recovery code ----------
+// Both need the current password. Wrong passwords here count toward the same lockout as sign-in.
+function checkCurrentPassword(req, res) {
+  const full = q.findUserByUsername.get(req.user.username);
+  const locked = auth.lockedUntil(full, full.username);
+  if (locked) { res.status(429).json({ error: auth.lockedMessage(locked), locked: true }); return false; }
+  const current = req.body?.current;
+  if (typeof current !== 'string' || current.length > MAX_PASSWORD || !auth.verifyPassword(current, full.password_hash)) {
+    const f = auth.recordFailure(full, full.username);
+    if (f.lockedUntil) {
+      q.deleteUserSessions.run(full.id); // locked: sign this account out everywhere
+      res.status(429).json({ error: auth.lockedMessage(f.lockedUntil), locked: true });
+    } else {
+      res.status(403).json({ error: 'Your current password is incorrect.' });
+    }
+    return false;
+  }
+  auth.clearFailures(full);
+  return true;
+}
+
+app.put('/api/me/password', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
+  const pwError = passwordError(req.body?.password);
+  if (pwError) return res.status(400).json({ error: pwError });
+  if (!checkCurrentPassword(req, res)) return;
+  q.setPassword.run(auth.hashPassword(req.body.password), req.user.id);
+  q.deleteOtherSessions.run(req.user.id, req.sessionToken); // other phones and computers sign in again
+  res.json({ ok: true });
+});
+
+app.post('/api/me/recovery-code', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
+  if (!checkCurrentPassword(req, res)) return;
+  const recoveryCode = auth.newRecoveryCode();
+  q.setRecoveryHash.run(auth.hashPassword(auth.normalizeCode(recoveryCode)), req.user.id);
+  res.json({ recoveryCode });
 });
 
 // ---------- Getting-started guide ----------

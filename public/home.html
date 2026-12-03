@@ -219,6 +219,29 @@
           <button type="button" id="guide-restart" class="secondary inline">Show the setup guide again</button>
           <button type="button" id="settings-logout" class="secondary inline">Sign out</button>
         </div>
+
+        <form class="account-block" id="password-form" novalidate>
+          <h4>Change password</h4>
+          <input type="text" name="username" autocomplete="username" hidden>
+          <label>Current password <input name="current" type="password" autocomplete="current-password"></label>
+          <label>New password <input name="password" type="password" autocomplete="new-password"></label>
+          <label>Confirm new password <input name="confirm" type="password" autocomplete="new-password"></label>
+          <p class="status" id="password-status" role="status"></p>
+          <div class="row">
+            <button type="submit" class="primary inline" id="password-save">Change password</button>
+          </div>
+        </form>
+
+        <form class="account-block" id="recovery-form" novalidate>
+          <h4>Recovery code</h4>
+          <p class="hint" id="recovery-hint"></p>
+          <label>Current password <input name="current" type="password" autocomplete="current-password"></label>
+          <p class="status" id="recovery-status" role="status"></p>
+          <p class="account-code" id="account-code" hidden></p>
+          <div class="row">
+            <button type="submit" class="secondary inline" id="recovery-new">Create new recovery code</button>
+          </div>
+        </form>
       </section>
     </div>
   </main>

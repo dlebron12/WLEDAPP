@@ -35,7 +35,49 @@
 
       <p id="message" class="message" role="alert"></p>
       <button type="submit" id="submit">Sign in</button>
+      <button type="button" id="forgot-open" class="link forgot-link">Forgot password?</button>
     </form>
+
+    <!-- Forgot password: username + recovery code (or a reset code from the computer running the app) -->
+    <form id="forgot-form" novalidate hidden>
+      <h2 class="auth-heading">Reset your password</h2>
+      <p class="hint">Enter the <strong>recovery code</strong> you saved when you created your account.</p>
+      <label>
+        Username
+        <input name="username" autocomplete="username" required>
+      </label>
+      <label>
+        Recovery code
+        <input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
+               placeholder="XXXX-XXXX-XXXX-XXXX" required>
+      </label>
+      <label>
+        New password
+        <input name="password" type="password" autocomplete="new-password" required>
+      </label>
+      <label>
+        Confirm new password
+        <input name="confirm" type="password" autocomplete="new-password" required>
+      </label>
+      <p id="forgot-message" class="message" role="alert"></p>
+      <button type="submit" id="forgot-submit">Reset password</button>
+      <div class="no-code">
+        <p class="hint">No recovery code? Enter your username above, then tap
+          <strong>Get a reset code</strong>. It appears in the window on the computer where Light Ops is running.</p>
+        <button type="button" id="terminal-code" class="secondary">Get a reset code</button>
+      </div>
+      <button type="button" id="forgot-close" class="link forgot-link">Back to <strong>Sign in</strong></button>
+    </form>
+
+    <!-- Shown once after Create account or a password reset -->
+    <section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title">
+      <h2 class="auth-heading" id="recovery-title">Save your recovery code</h2>
+      <p class="hint">If you ever forget your password, this code lets you reset it. Write it down or save it
+        somewhere safe. It is shown only once, and it works once.</p>
+      <p class="recovery-code" id="recovery-code"></p>
+      <button type="button" id="recovery-copy" class="secondary">Copy code</button>
+      <button type="button" id="recovery-done" class="primary">I saved it, continue</button>
+    </section>
   </main>
 
   <script src="/auth.js"></script>

@@ -166,6 +166,18 @@ const MIGRATIONS = [
   `
   ALTER TABLE named_schedules ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0;
   `,
+
+  // 11: sign-in security. An account locks after 3 wrong passwords in a row; a recovery code
+  //     (shown once, stored only as a hash) resets a forgotten password. The extra unique index
+  //     makes sure no two accounts can share a username, whatever its upper / lower case.
+  `
+  ALTER TABLE users ADD COLUMN failed_logins       INTEGER NOT NULL DEFAULT 0; -- wrong passwords in a row
+  ALTER TABLE users ADD COLUMN locked_until        INTEGER;                    -- ms since 1970; NULL = not locked
+  ALTER TABLE users ADD COLUMN recovery_hash       TEXT;                       -- scrypt hash of the recovery code
+  ALTER TABLE users ADD COLUMN reset_failures      INTEGER NOT NULL DEFAULT 0; -- wrong recovery codes in a row
+  ALTER TABLE users ADD COLUMN reset_locked_until  INTEGER;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users (username COLLATE NOCASE);
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -229,13 +241,25 @@ module.exports = {
   db,
   dataDir,
   findUserByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
-  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id, theme, onboarding_step, house_type, house_photo, house_lines FROM users WHERE id = ?'),
+  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id, theme, onboarding_step, house_type, house_photo, house_lines, recovery_hash IS NOT NULL AS has_recovery FROM users WHERE id = ?'),
   setOnboardingStep: db.prepare('UPDATE users SET onboarding_step = ? WHERE id = ?'),
   saveHouse: db.prepare('UPDATE users SET house_type = ?, house_lines = ? WHERE id = ?'),
   setHousePhoto: db.prepare('UPDATE users SET house_photo = ? WHERE id = ?'),
   saveUserSettings: db.prepare('UPDATE users SET theme = ? WHERE id = ?'),
   setSelectedDevice: db.prepare('UPDATE users SET selected_device_id = ? WHERE id = ?'),
-  insertUser: db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)'),
+  insertUser: db.prepare('INSERT INTO users (username, password_hash, recovery_hash) VALUES (?, ?, ?)'),
+
+  // Sign-in lockout and password recovery.
+  recordFailedLogin: db.prepare('UPDATE users SET failed_logins = failed_logins + 1 WHERE id = ? RETURNING failed_logins'),
+  lockUser: db.prepare('UPDATE users SET failed_logins = 0, locked_until = ? WHERE id = ?'),
+  clearFailedLogins: db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?'),
+  recordFailedReset: db.prepare('UPDATE users SET reset_failures = reset_failures + 1 WHERE id = ? RETURNING reset_failures'),
+  lockResets: db.prepare('UPDATE users SET reset_failures = 0, reset_locked_until = ? WHERE id = ?'),
+  setPassword: db.prepare(`UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL,
+    reset_failures = 0, reset_locked_until = NULL WHERE id = ?`),
+  setRecoveryHash: db.prepare('UPDATE users SET recovery_hash = ? WHERE id = ?'),
+  deleteUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
+  deleteOtherSessions: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?'),
   insertSession: db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)'),
   findSession: db.prepare('SELECT * FROM sessions WHERE token = ? AND expires_at > ?'),
   deleteSession: db.prepare('DELETE FROM sessions WHERE token = ?'),
@@ -244,6 +268,7 @@ module.exports = {
   listDevices: (userId) => stmt.listDevices.all(userId).map(toDevice),
   findDevice: (id, userId) => toDevice(stmt.findDevice.get(id, userId)),
   findDevicesByMac: db.prepare('SELECT id FROM devices WHERE user_id = ? AND mac = ?'),
+  findDevicesByHost: db.prepare('SELECT id, name FROM devices WHERE user_id = ? AND host = ? COLLATE NOCASE'),
   saveDevice,
   updateHost: db.prepare('UPDATE devices SET host = ? WHERE id = ?'),
   markConfigured: db.prepare("UPDATE devices SET configured_at = datetime('now'), configured_lengths = ? WHERE id = ?"),

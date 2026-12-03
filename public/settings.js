@@ -266,3 +266,62 @@ house.save.addEventListener('click', async () => {
 
 // Show the saved house on load, and after changes, unless there are unsaved edits here.
 App.onHouseChanged((h) => { if (!savedHouseJson || houseState() === savedHouseJson) showHouse(h); });
+
+// ---------- Account: change password and recovery code ----------
+// Both ask for the current password. Three wrong ones in a row lock the account (as at sign-in)
+// and sign it out everywhere, so the app goes back to the sign-in page.
+function setAccountStatus(id, text, kind = '') {
+  setRich($(id), text);
+  $(id).className = `status ${kind}`;
+}
+function lockedOut(e) {
+  if (!e.data?.locked) return false;
+  sessionStorage.setItem('signinMessage', e.message);
+  window.location.href = '/signin';
+  return true;
+}
+
+function showRecoveryHint() {
+  setRich($('recovery-hint'), App.me.hasRecoveryCode
+    ? 'Your account has a recovery code. It resets your password on the sign-in page (**Forgot password?**). ' +
+      'Lost it? Create a new one: the old one stops working.'
+    : 'No recovery code yet. Create one so you can reset your password if you forget it.');
+}
+App.onSettingsChanged(showRecoveryHint);
+
+$('password-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (!f.current.value || !f.password.value) return setAccountStatus('password-status', 'Enter your current and new passwords.', 'error');
+  if (f.password.value !== f.confirm.value) return setAccountStatus('password-status', 'New passwords do not match.', 'error');
+  $('password-save').disabled = true;
+  try {
+    await api('/api/me/password', { method: 'PUT', body: { current: f.current.value, password: f.password.value } });
+    f.reset();
+    setAccountStatus('password-status', 'Password changed. Other phones and computers signed in to this account were signed out.', 'ok');
+  } catch (err) {
+    if (!lockedOut(err)) setAccountStatus('password-status', err.message, 'error');
+  } finally {
+    $('password-save').disabled = false;
+  }
+});
+
+$('recovery-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (!f.current.value) return setAccountStatus('recovery-status', 'Enter your current password.', 'error');
+  $('recovery-new').disabled = true;
+  try {
+    const { recoveryCode } = await api('/api/me/recovery-code', { method: 'POST', body: { current: f.current.value } });
+    f.reset();
+    App.me.hasRecoveryCode = true;
+    showRecoveryHint();
+    $('account-code').textContent = recoveryCode;
+    $('account-code').hidden = false;
+    setAccountStatus('recovery-status', 'Save this code somewhere safe. It is shown only once.', 'ok');
+  } catch (err) {
+    if (!lockedOut(err)) setAccountStatus('recovery-status', err.message, 'error');
+  } finally {
+    $('recovery-new').disabled = false;
+  }
+});
