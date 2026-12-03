@@ -684,7 +684,7 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 :where(:root[data-theme="dark"]) .welcome-signin { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .get-started { transition: none; } }
 
-/* Night sky (dark mode, "Option A: Clear night"): near-black overhead easing to the app navy, with a
+/* Night sky ("Option A: Clear night"; the welcome page is always dark, the sign-in page follows the appearance setting): near-black overhead easing to the app navy, with a
    faint glow on the horizon. welcome-sky.js draws the twinkling stars on the canvas. */
 :where(:root[data-theme="dark"]) body.welcome {
   background: radial-gradient(ellipse 90% 45% at 50% 108%, rgba(70, 90, 150, 0.35), transparent 70%),
@@ -700,7 +700,6 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 .welcome-logo { position: relative; }
 .welcome-halo { position: absolute; inset: -18% -12%; pointer-events: none; opacity: 0.55;
   background: radial-gradient(closest-side, rgba(239, 192, 123, 0.30), rgba(239, 192, 123, 0) 70%); }
-:where(:root[data-theme="light"]) .welcome-halo { background: radial-gradient(closest-side, rgba(255, 236, 200, 0.75), rgba(255, 236, 200, 0) 70%); }
 .welcome-glint { position: absolute; left: 50%; top: 13%; width: 40%; aspect-ratio: 1; translate: -50% -50%; opacity: 0; pointer-events: none;
   background: radial-gradient(closest-side, #fff 0, rgba(255, 240, 200, 0.9) 8%, rgba(239, 192, 123, 0) 40%),
     linear-gradient(90deg, transparent 0, rgba(255, 246, 220, 0.95) 50%, transparent 100%) center / 100% 2px no-repeat,
