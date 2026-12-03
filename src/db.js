@@ -96,6 +96,76 @@ const MIGRATIONS = [
   ALTER TABLE devices ADD COLUMN configured_at TEXT;
   ALTER TABLE devices ADD COLUMN configured_lengths TEXT; -- JSON strip lengths written at that time
   `,
+
+  // 5: a daily on/off schedule per controller (run by the controller's own timers).
+  `
+  CREATE TABLE schedules (
+    device_id  INTEGER PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+    enabled    INTEGER NOT NULL DEFAULT 0,
+    start_time TEXT    NOT NULL,          -- 'HH:MM', lights on
+    end_time   TEXT    NOT NULL,          -- 'HH:MM', lights off (at or before start = the next day)
+    days       INTEGER NOT NULL DEFAULT 127, -- bit mask, Monday = 1 … Sunday = 64
+    time_zone  TEXT    NOT NULL,          -- e.g. 'America/New_York'
+    synced_at  TEXT,                      -- when it was last written to the controller and checked
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
+
+  // 6: Settings tab: light / dark appearance.
+  `
+  ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT 'auto'; -- 'auto' (follow the device), 'light' or 'dark'
+  `,
+
+  // 7: the getting-started guide, and the house shown in the preview.
+  `
+  ALTER TABLE users ADD COLUMN onboarding_step INTEGER;                -- guide step 1–4; NULL = finished or skipped
+  ALTER TABLE users ADD COLUMN house_type  TEXT NOT NULL DEFAULT 'brick'; -- 'brick' (Brick Home) or 'mine' (My House)
+  ALTER TABLE users ADD COLUMN house_photo TEXT;                       -- file name in data/uploads
+  ALTER TABLE users ADD COLUMN house_lines TEXT;                       -- JSON [[[x, y], …], …], x and y from 0 to 1
+  `,
+
+  // 8: zones: ranges of lights (whole-controller numbering) controlled separately, each with its
+  //    own look. applied_layout = the strips-and-zones layout the controller last got from the app.
+  `
+  CREATE TABLE zones (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    name        TEXT    NOT NULL,
+    start_light INTEGER NOT NULL,          -- first light, 1-based, counted across all strips
+    end_light   INTEGER NOT NULL,          -- last light (inclusive)
+    settings    TEXT,                      -- JSON look, like a strip's; NULL until saved
+    updated_at  TEXT,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE devices ADD COLUMN applied_layout TEXT;
+  `,
+
+  // 9: named schedules: a controller can have several (listed under Available Schedules on the
+  //    Dashboard). All of a controller's schedules share its clock, so they share one time zone.
+  `
+  CREATE TABLE named_schedules (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id  INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    name       TEXT    NOT NULL,
+    enabled    INTEGER NOT NULL DEFAULT 1,
+    start_time TEXT    NOT NULL,          -- 'HH:MM', lights on
+    end_time   TEXT    NOT NULL,          -- 'HH:MM', lights off (at or before start = the next day)
+    days       INTEGER NOT NULL DEFAULT 127, -- bit mask, Monday = 1 … Sunday = 64
+    time_zone  TEXT    NOT NULL,
+    zones      TEXT,                      -- JSON zone ids it switches; NULL = the whole controller
+    synced_at  TEXT,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  INSERT INTO named_schedules (device_id, name, enabled, start_time, end_time, days, time_zone, synced_at, updated_at)
+    SELECT device_id, 'My schedule', enabled, start_time, end_time, days, time_zone, synced_at, updated_at FROM schedules;
+  DROP TABLE schedules;
+  `,
+
+  // 10: all-day schedules (on from midnight to midnight on the chosen days).
+  `
+  ALTER TABLE named_schedules ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 const version = db.pragma('user_version', { simple: true });
@@ -108,9 +178,12 @@ for (let v = version; v < MIGRATIONS.length; v++) {
 
 // Devices with their strips. strip_lengths is a JSON array in strip order, e.g. [300, 250].
 const DEVICE_SELECT = `
-  SELECT d.id, d.name, d.host, d.mdns, d.mac, d.configured_at, d.configured_lengths,
+  SELECT d.id, d.name, d.host, d.mdns, d.mac, d.configured_at, d.configured_lengths, d.applied_layout,
          (SELECT json_group_array(length) FROM (
-            SELECT length FROM strips WHERE device_id = d.id ORDER BY strip_number)) AS strip_lengths
+            SELECT length FROM strips WHERE device_id = d.id ORDER BY strip_number)) AS strip_lengths,
+         (SELECT json_group_array(json_object('id', id, 'name', name, 'start', start_light, 'end', end_light,
+                                              'hasLook', settings IS NOT NULL)) FROM (
+            SELECT * FROM zones WHERE device_id = d.id ORDER BY start_light)) AS zones
   FROM devices d`;
 
 // Turns a row into the shape the API returns.
@@ -124,6 +197,8 @@ function toDevice(row) {
     configuredAt: row.configured_at,
     setupCurrent: Boolean(row.configured_at) && row.configured_lengths === JSON.stringify(stripLengths),
     stripCount: stripLengths.length,
+    zones: JSON.parse(row.zones).map((z) => ({ ...z, hasLook: Boolean(z.hasLook) })),
+    appliedLayout: row.applied_layout,
     totalLights: stripLengths.reduce((a, b) => a + b, 0),
   };
 }
@@ -152,8 +227,13 @@ const saveDevice = db.transaction(({ id, userId, name, host, mdns, mac, stripLen
 
 module.exports = {
   db,
+  dataDir,
   findUserByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
-  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id FROM users WHERE id = ?'),
+  findUserById: db.prepare('SELECT id, username, created_at, selected_device_id, theme, onboarding_step, house_type, house_photo, house_lines FROM users WHERE id = ?'),
+  setOnboardingStep: db.prepare('UPDATE users SET onboarding_step = ? WHERE id = ?'),
+  saveHouse: db.prepare('UPDATE users SET house_type = ?, house_lines = ? WHERE id = ?'),
+  setHousePhoto: db.prepare('UPDATE users SET house_photo = ? WHERE id = ?'),
+  saveUserSettings: db.prepare('UPDATE users SET theme = ? WHERE id = ?'),
   setSelectedDevice: db.prepare('UPDATE users SET selected_device_id = ? WHERE id = ?'),
   insertUser: db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)'),
   insertSession: db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)'),
@@ -169,9 +249,32 @@ module.exports = {
   markConfigured: db.prepare("UPDATE devices SET configured_at = datetime('now'), configured_lengths = ? WHERE id = ?"),
   deleteDevice: db.prepare('DELETE FROM devices WHERE id = ? AND user_id = ?'),
 
+  findZone: db.prepare('SELECT * FROM zones WHERE id = ? AND device_id = ?'),
+  insertZone: db.prepare('INSERT INTO zones (device_id, name, start_light, end_light) VALUES (?, ?, ?, ?)'),
+  updateZone: db.prepare('UPDATE zones SET name = ?, start_light = ?, end_light = ? WHERE id = ? AND device_id = ?'),
+  deleteZone: db.prepare('DELETE FROM zones WHERE id = ? AND device_id = ?'),
+  saveZoneSettings: db.prepare("UPDATE zones SET settings = ?, updated_at = datetime('now') WHERE id = ?"),
+  listZoneSettings: db.prepare('SELECT id, settings FROM zones WHERE device_id = ?'),
+  listStripSettings: db.prepare('SELECT strip_number, settings FROM strips WHERE device_id = ?'),
+  setAppliedLayout: db.prepare('UPDATE devices SET applied_layout = ? WHERE id = ?'),
+
   getStripSettings: db.prepare(
     'SELECT settings, updated_at FROM strips WHERE device_id = ? AND strip_number = ? AND settings IS NOT NULL'
   ),
+  listSchedules: db.prepare('SELECT * FROM named_schedules WHERE device_id = ? ORDER BY start_time, id'),
+  findSchedule: db.prepare('SELECT * FROM named_schedules WHERE id = ? AND device_id = ?'),
+  insertSchedule: db.prepare(`
+    INSERT INTO named_schedules (device_id, name, enabled, all_day, start_time, end_time, days, time_zone, zones)
+    VALUES (@deviceId, @name, @enabled, @allDay, @start, @end, @days, @timeZone, @zones)`),
+  updateSchedule: db.prepare(`
+    UPDATE named_schedules SET name = @name, enabled = @enabled, all_day = @allDay, start_time = @start, end_time = @end,
+      days = @days, time_zone = @timeZone, zones = @zones, updated_at = datetime('now') WHERE id = @id AND device_id = @deviceId`),
+  deleteSchedule: db.prepare('DELETE FROM named_schedules WHERE id = ? AND device_id = ?'),
+  // The controller has one clock: every schedule on it uses the time zone saved last.
+  setScheduleZone: db.prepare('UPDATE named_schedules SET time_zone = ? WHERE device_id = ?'),
+  markSchedulesUnsynced: db.prepare('UPDATE named_schedules SET synced_at = NULL WHERE device_id = ?'),
+  markSchedulesSynced: db.prepare("UPDATE named_schedules SET synced_at = datetime('now') WHERE device_id = ?"),
+
   saveStripSettings: db.prepare(
     "UPDATE strips SET settings = ?, updated_at = datetime('now') WHERE device_id = ? AND strip_number = ?"
   ),
