@@ -457,6 +457,7 @@ button.link { color: var(--blue); }
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
 }
+.dash-panel[hidden] { display: none; }  /* the schedule form stays closed until Create a Schedule or a schedule is tapped */
 .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .dash-head h3 { margin: 0; font-size: 1.1rem; }
 .dash-device { flex: 1 1 220px; margin: 0; }
