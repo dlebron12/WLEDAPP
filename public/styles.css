@@ -832,3 +832,82 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 :root[data-theme="dark"] button[type="submit"]:not(.secondary):not(:disabled):active {
   box-shadow: inset 0 0 16px rgba(90, 52, 6, 0.55), inset 0 0 0 1px rgba(90, 52, 6, 0.38);
 }
+
+/* ---------- Presets tab: gallery cards, each with its icon and a row of lights playing it ---------- */
+#presets-body[hidden], #presets-device-field[hidden] { display: none; }
+.preset-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+.preset-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.preset-card:hover { border-color: var(--gold); }
+.preset-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.preset-card[aria-selected="true"] { border: 2px solid var(--gold); padding: 9px; box-shadow: 0 0 0 3px rgba(239, 192, 123, 0.22); }
+.preset-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.preset-top strong { font-size: 1.1rem; line-height: 1.1; }
+.preset-medal {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold);
+  color: #b07a1e;               /* deeper gold so the line icon reads on white */
+}
+:where(:root[data-theme="dark"]) .preset-medal { color: var(--gold); }
+.preset-card[aria-selected="true"] .preset-medal { background: var(--gold); color: var(--navy); }
+.fx-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The lights: Glass marble bulbs, white when off, on the same light gray as the Grid preview */
+.preset-bed {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 7px 8px;
+  background: #d9dce2;
+  border-radius: 8px;
+}
+.preset-bulb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 12px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset -1px -2px 3px rgba(0, 0, 0, 0.3);
+}
+.preset-bulb::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  top: 14%;
+  width: 34%;
+  height: 24%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+}
+.preset-card small { color: var(--muted); font-size: 0.85rem; line-height: 1.25; }
+/* Apply stays in reach while scrolling through the cards */
+.preset-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 4px;
+  background: linear-gradient(to bottom, transparent, var(--card) 14px);
+}
+.preset-actions .status { margin: 0 0 8px; }
+@media (max-width: 380px) { .preset-gallery { grid-template-columns: 1fr 1fr; gap: 8px; } .preset-bulb { width: 10px; } }
+#presets-device-field.single select { appearance: none; pointer-events: none; background-image: none; }

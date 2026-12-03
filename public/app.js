@@ -68,7 +68,7 @@ const App = {
 
 // ---------- Tabs ----------
 function showTab(name) {
-  if (!['dashboard', 'controls', 'setup', 'settings'].includes(name)) name = 'dashboard';
+  if (!['dashboard', 'controls', 'presets', 'setup', 'settings'].includes(name)) name = 'dashboard';
   document.querySelectorAll('[data-tab]').forEach((t) => {
     const active = t.dataset.tab === name;
     t.classList.toggle('active', active);
@@ -76,6 +76,7 @@ function showTab(name) {
   });
   $('tab-dashboard').hidden = name !== 'dashboard';
   $('tab-controls').hidden = name !== 'controls';
+  $('tab-presets').hidden = name !== 'presets';
   $('tab-setup').hidden = name !== 'setup';
   $('tab-settings').hidden = name !== 'settings';
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);

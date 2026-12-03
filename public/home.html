@@ -16,6 +16,7 @@
     <nav class="tabs nav" role="tablist">
       <button class="tab" role="tab" data-tab="dashboard" aria-controls="tab-dashboard">Dashboard</button>
       <button class="tab" role="tab" data-tab="controls" aria-controls="tab-controls">Controls</button>
+      <button class="tab" role="tab" data-tab="presets" aria-controls="tab-presets">Presets</button>
       <button class="tab" role="tab" data-tab="setup" aria-controls="tab-setup">Setup</button>
       <button class="tab" role="tab" data-tab="settings" aria-controls="tab-settings">Settings</button>
     </nav>
@@ -253,6 +254,17 @@
           <option value="twinkle">Twinkle</option>
           <option value="colorful">Colorful</option>
           <option value="repeated">Repeated Pattern</option>
+          <optgroup label="More effects (see Presets)">
+            <option value="breathe">Breathe</option>
+            <option value="candle">Candle</option>
+            <option value="sparkle">Sparkle</option>
+            <option value="fireworks">Fireworks</option>
+            <option value="wipe">Wipe</option>
+            <option value="chase">Chase</option>
+            <option value="meteor">Meteor</option>
+            <option value="rainbow">Rainbow</option>
+            <option value="fire">Fire</option>
+          </optgroup>
         </select>
       </div>
 
@@ -354,6 +366,30 @@
     </section>
   </main>
 
+  <!-- ================= Presets (presets.js) ================= -->
+  <main class="card wide" id="tab-presets" role="tabpanel" hidden>
+    <h2>Presets</h2>
+    <div id="presets-empty" class="empty-state" hidden>
+      <p>No controllers set up yet.</p>
+      <button type="button" class="primary inline" data-goto="setup">Go to Setup</button>
+    </div>
+    <div id="presets-body">
+      <div class="field" id="presets-device-field">
+        <label for="presets-device">Controller</label>
+        <select id="presets-device"></select>
+      </div>
+      <p class="hint" id="presets-hint"></p>
+      <div id="preset-gallery" class="preset-gallery" role="listbox" aria-label="Presets"></div>
+      <div class="preset-actions">
+        <p class="status" id="presets-status" role="status"></p>
+        <div class="row actions">
+          <button type="button" id="preset-edit" class="secondary">Edit in Controls</button>
+          <button type="button" id="preset-apply" class="primary">Apply</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
   <!-- ================= Setup ================= -->
   <main class="card wide" id="tab-setup" role="tabpanel" hidden>
     <h2>Setup</h2>
@@ -447,7 +483,9 @@
   <script src="/app.js"></script>
   <script src="/setup.js"></script>
   <script src="/house.js"></script>
+  <script src="/effects.js"></script>
   <script src="/controls.js"></script>
+  <script src="/presets.js"></script>
   <script src="/zones.js"></script>
   <script src="/dashboard.js"></script>
   <script src="/settings.js"></script>

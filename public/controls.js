@@ -174,6 +174,26 @@ els.strip.addEventListener('change', () => {
   loadSettings().catch((e) => setStatus(e.message, 'error'));
 });
 
+// Presets tab → **Edit in Controls**: open this tab on the same controller with every strip
+// (or the only strip) set to the preset, as unsaved changes to fine-tune, then Save or Apply.
+App.editInControls = async (effect, color) => {
+  if (isDirty() && !confirm('Discard unsaved changes on Controls?')) return;
+  showTab('controls');
+  const d = App.selectedDevice();
+  if (!d) return;
+  els.device.value = String(d.id);
+  shownDevice = JSON.stringify({ id: d.id, stripLengths: d.stripLengths });
+  showDeviceInfo();
+  renderZones();
+  showStrips();
+  if ([...els.strip.options].some((o) => o.value === 'all')) els.strip.value = 'all';
+  try { await loadSettings(); } catch (e) { setStatus(e.message, 'error'); return; }
+  settings.effect = effect;
+  if (!Effects.ownColors.has(effect)) settings.color = color;
+  syncInputs();
+  updateStatus(`**${Effects.get(effect)?.name || effect}** from **Presets**: adjust it, then **Save** or **Apply**.`);
+};
+
 // ---------- Settings inputs ----------
 function syncInputs() {
   els.effect.value = settings.effect;
@@ -203,7 +223,7 @@ function updateVisibility() {
   paintBrightness(settings.brightness);
   els.speedVal.textContent = Math.round((settings.speed / 255) * 100) + '%';
   $('speed-field').hidden = e === 'solid' || e === 'individual' || e === 'repeated';
-  $('color-field').hidden = e === 'colorful' || e === 'repeated' || e === 'individual';
+  $('color-field').hidden = Effects.ownColors.has(e) || e === 'repeated' || e === 'individual';
   $('individual-tools').hidden = e !== 'individual';
   if (e !== 'individual' && pickerAnchor) closeLightPicker();
   $('rp-field').hidden = e !== 'repeated';
@@ -434,46 +454,20 @@ let savedView = 'grid';
 try { savedView = localStorage.getItem('previewView') || 'grid'; } catch { /* use grid */ }
 setView(savedView === 'house' ? 'house' : 'grid');
 
-// WLED's "Colorful" palette: red, amber, green, blue marching along the strip.
-const COLORFUL = ['#ff2000', '#ffaa00', '#00ff40', '#0040ff'];
-// Per-bulb random phase/rate so Twinkle looks organic.
-const twinkle = Array.from({ length: GRID }, () => ({ phase: Math.random() * 10, rate: 0.6 + Math.random() * 0.8 }));
-
-// speed 0–255 -> 0.25x … 4x
-const speedFactor = (s) => 0.25 * Math.pow(16, s / 255);
-
-function frame(t) {
+function frame(ms) {
   if (settings) {
     const { effect, color, speed, brightness, pixels } = settings;
-    const sf = speedFactor(speed);
+    const t = (ms / 1000) * Effects.speedFactor(speed);
     const bri = 0.35 + 0.65 * (brightness / 255); // keep dim settings visible on screen
 
     for (let i = 0; i < GRID; i++) {
       let c = color;
       let level = 1;
-      switch (effect) {
-        case 'individual':
-          c = pixels[i];
-          break;
-        case 'blink':
-          level = Math.floor((t / 1000) * sf * 2) % 2 === 0 ? 1 : 0;
-          break;
-        case 'twinkle': {
-          const tw = twinkle[i];
-          const v = Math.sin((t / 1000) * sf * tw.rate * 2 + tw.phase);
-          level = v > 0.3 ? (v - 0.3) / 0.7 : 0;
-          break;
-        }
-        case 'repeated':
-          if (rpShown) c = rpShown.pattern[i % rpShown.num_lights_rp];
-          else level = 0; // nothing previewed yet
-          break;
-        case 'colorful': {
-          const step = Math.floor((t / 1000) * sf * 3);
-          c = COLORFUL[(i + step) % COLORFUL.length];
-          break;
-        }
-      }
+      if (effect === 'individual') c = pixels[i];
+      else if (effect === 'repeated') {
+        if (rpShown) c = rpShown.pattern[i % rpShown.num_lights_rp];
+        else level = 0; // nothing previewed yet
+      } else [c, level] = Effects.frame(effect, i, GRID, t, color); // effects.js
       paintBulb(bulbs[i], c, level * bri);
     }
   }
