@@ -15,11 +15,18 @@
   apply();
   dark.addEventListener('change', () => { if (choice === 'auto') apply(); });
 
+  const clean = (value) => (['light', 'dark'].includes(value) ? value : 'auto');
   window.Theme = {
     get: () => choice,
     set(value) {
-      choice = ['light', 'dark'].includes(value) ? value : 'auto';
+      choice = clean(value);
       try { localStorage.setItem(KEY, choice); } catch { /* not remembered on this device */ }
+      apply();
+    },
+    // Shows a choice straight away without saving it (Settings, before Apply).
+    // Theme.set or another preview replaces it; a reload goes back to the saved choice.
+    preview(value) {
+      choice = clean(value);
       apply();
     },
   };

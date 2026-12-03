@@ -16,11 +16,12 @@ const THEME_NOTES = {
 let themeSelected = 'auto';
 function showTheme(choice) {
   themeSelected = choice;
+  window.Theme.preview(choice); // the app changes as soon as a choice is tapped; Apply keeps it
   for (const b of settingsEls.themeButtons) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === choice));
   settingsEls.themeNote.textContent = THEME_NOTES[choice];
   const current = App.me.theme || 'auto';
   $('theme-apply').disabled = choice === current;
-  setThemeStatus(choice === current ? '' : 'Tap **Apply** to use this appearance.');
+  setThemeStatus(choice === current ? '' : `Showing ${{ auto: 'Automatic', light: 'Light', dark: 'Dark' }[choice]}. Tap **Apply** to keep it.`);
 }
 function setThemeStatus(text, kind = '') {
   setRich($('theme-status'), text);
@@ -45,6 +46,11 @@ $('theme-apply').addEventListener('click', async () => {
     apply.disabled = false;
     setThemeStatus(e.message, 'error');
   }
+});
+
+// Leaving Settings without tapping Apply goes back to the saved appearance.
+tabListeners.push((name) => {
+  if (name !== 'settings' && App.me && themeSelected !== (App.me.theme || 'auto')) showTheme(App.me.theme || 'auto');
 });
 
 function showSettings() {
