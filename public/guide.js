@@ -16,11 +16,11 @@ const GUIDE_STEPS = [
   },
   {
     tab: 'settings', target: 'appearance-section', title: 'Choose the appearance',
-    text: 'In **Appearance**, pick **Automatic** (match this phone), **Light** or **Dark**, then tap **Apply**.',
+    text: 'Tap **Appearance**, pick **Automatic** (match this phone), **Light** or **Dark**, then tap **Apply**.',
   },
   {
     tab: 'settings', target: 'house-section', title: 'Choose your house',
-    text: 'In **House type**, the preview shows your lights on the **Brick Home**. To see them on your own house, choose **My House**, ' +
+    text: 'Tap **Set House Type**. The preview shows your lights on the **Brick Home**. To see them on your own house, choose **My House**, ' +
       'upload a photo and mark where the lights are installed. Then tap **Save house**.',
   },
 ];
@@ -46,6 +46,7 @@ function focusTarget(scroll) {
   const step = GUIDE_STEPS[guideStep - 1];
   const el = $(step.target);
   if (guideTab === step.tab && el) {
+    if (el.hidden && step.tab === 'settings') App.openSettingsSection?.(step.target);
     el.classList.add('guide-focus');
     if (scroll) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }

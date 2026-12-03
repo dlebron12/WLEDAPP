@@ -859,3 +859,17 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 .account-block h4 { margin: 0; font-size: 1.05rem; }
 .account-block .status { margin: 0; }
 .account-block .account-code[hidden] { display: none; }
+
+/* ================= Settings: section tabs (open one at a time) ================= */
+.settings-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.settings-tabs.sub { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.settings-tabs button {
+  min-height: 48px; padding: 8px 10px; border-radius: 10px; line-height: 1.2;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text); font-weight: 600;
+}
+.settings-tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.settings-tabs button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.settings-pick { margin: 0; text-align: center; }
+.settings-pick[hidden] { display: none; }
+.account-block[hidden] { display: none; }
+.settings-tabs.sub + .account-block { margin-top: 4px; padding-top: 0; border-top: none; }

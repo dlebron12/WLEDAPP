@@ -152,7 +152,14 @@
   <main class="card wide" id="tab-settings" role="tabpanel" hidden>
     <h2>Settings</h2>
     <div class="settings-body">
-      <section class="dash-panel" id="appearance-section" aria-labelledby="appearance-title">
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" data-settings-tab="appearance-section" aria-controls="appearance-section" aria-selected="false">Appearance</button>
+        <button type="button" role="tab" data-settings-tab="house-section" aria-controls="house-section" aria-selected="false">Set House Type</button>
+        <button type="button" role="tab" data-settings-tab="account-section" aria-controls="account-section" aria-selected="false">Account Settings</button>
+      </div>
+      <p class="hint settings-pick" id="settings-pick">Tap a section above to open it.</p>
+
+      <section class="dash-panel" id="appearance-section" role="tabpanel" aria-labelledby="appearance-title" hidden>
         <h3 id="appearance-title">Appearance</h3>
         <div class="segmented theme-choice" role="group" aria-labelledby="appearance-title">
           <button type="button" data-theme-choice="auto" aria-pressed="true">Automatic</button>
@@ -166,8 +173,8 @@
         </div>
       </section>
 
-      <section class="dash-panel" id="house-section" aria-labelledby="house-title">
-        <h3 id="house-title">House type</h3>
+      <section class="dash-panel" id="house-section" role="tabpanel" aria-labelledby="house-title" hidden>
+        <h3 id="house-title">Set House Type</h3>
         <p class="hint">The house the light <strong>Preview</strong> on <strong>Controls</strong> is drawn on.</p>
         <div class="house-choices" role="group" aria-labelledby="house-title">
           <button type="button" class="house-choice" data-house="brick" aria-pressed="true">
@@ -212,16 +219,20 @@
         </div>
       </section>
 
-      <section class="dash-panel" aria-labelledby="account-title">
-        <h3 id="account-title">Account</h3>
+      <section class="dash-panel" id="account-section" role="tabpanel" aria-labelledby="account-title" hidden>
+        <h3 id="account-title">Account Settings</h3>
         <p class="account-line">Signed in as <strong id="settings-username"></strong></p>
         <div class="row">
           <button type="button" id="guide-restart" class="secondary inline">Show the setup guide again</button>
           <button type="button" id="settings-logout" class="secondary inline">Sign out</button>
         </div>
 
-        <form class="account-block" id="password-form" novalidate>
-          <h4>Change password</h4>
+        <div class="settings-tabs sub" role="tablist" aria-label="Account settings">
+          <button type="button" role="tab" data-account-tab="password-form" aria-controls="password-form" aria-selected="false">Change Password</button>
+          <button type="button" role="tab" data-account-tab="recovery-form" aria-controls="recovery-form" aria-selected="false">Recovery Code</button>
+        </div>
+
+        <form class="account-block" id="password-form" role="tabpanel" novalidate hidden>
           <input type="text" name="username" autocomplete="username" hidden>
           <label>Current password <input name="current" type="password" autocomplete="current-password"></label>
           <label>New password <input name="password" type="password" autocomplete="new-password"></label>
@@ -232,8 +243,7 @@
           </div>
         </form>
 
-        <form class="account-block" id="recovery-form" novalidate>
-          <h4>Recovery code</h4>
+        <form class="account-block" id="recovery-form" role="tabpanel" novalidate hidden>
           <p class="hint" id="recovery-hint"></p>
           <label>Current password <input name="current" type="password" autocomplete="current-password"></label>
           <p class="status" id="recovery-status" role="status"></p>

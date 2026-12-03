@@ -331,3 +331,26 @@ $('recovery-form').addEventListener('submit', async (e) => {
     $('recovery-new').disabled = false;
   }
 });
+
+// ---------- Section tabs ----------
+// Settings opens with its sections closed: tapping a tab shows that section, tapping it again
+// closes it. Account Settings has its own tabs (Change Password, Recovery Code) that work the same way.
+function sectionTabs(attr, onChange) {
+  const tabs = [...document.querySelectorAll(`[${attr}]`)];
+  const open = (id) => {
+    for (const t of tabs) {
+      const on = t.getAttribute(attr) === id;
+      t.setAttribute('aria-selected', String(on));
+      $(t.getAttribute(attr)).hidden = !on;
+    }
+    onChange?.(id);
+  };
+  for (const t of tabs) {
+    t.addEventListener('click', () => open(t.getAttribute('aria-selected') === 'true' ? null : t.getAttribute(attr)));
+  }
+  return open;
+}
+const openSettingsSection = sectionTabs('data-settings-tab', (id) => { $('settings-pick').hidden = Boolean(id); });
+sectionTabs('data-account-tab');
+// The setup guide opens the section it is pointing at.
+App.openSettingsSection = openSettingsSection;
