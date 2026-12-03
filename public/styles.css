@@ -276,6 +276,8 @@ button.link {
   text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 1px #000;
   pointer-events: none;
 }
+/* White bulb (no color chosen, or white picked): navy number, no dark outline */
+.bulb.white .num { color: var(--blue); text-shadow: none; }
 
 /* Individual Light: instruction above the preview */
 .paint-instruction {

@@ -307,7 +307,7 @@ const bulbs = [];
 for (let i = 0; i < GRID; i++) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'bulb';
+  b.className = 'bulb white'; // white until a color is painted
   b.setAttribute('aria-label', `Light ${i + 1}`);
   b.innerHTML = `<span class="glow"></span><span class="num">${i + 1}</span>`;
   b.addEventListener('click', () => {
@@ -480,7 +480,11 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
+// White bulbs (unlit, or a white color) get a navy number; any other color gets a white one.
+const isWhite = (c) => /^#?(f[0-9a-f]){3}$/i.test(c || '');
+
 function paintBulb(el, color, level) {
+  el.parentElement.classList.toggle('white', level <= 0.02 || isWhite(color));
   if (level <= 0.02) {
     el.style.background = '';
     el.style.boxShadow = '';
