@@ -856,8 +856,51 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 }
 .preset-card:hover { border-color: var(--gold); }
 .preset-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.preset-card[aria-selected="true"] { border: 2px solid var(--gold); padding: 9px; box-shadow: 0 0 0 3px rgba(239, 192, 123, 0.22); }
-.preset-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.preset-card[aria-pressed="true"] { border: 2px solid var(--gold); padding: 9px; box-shadow: 0 0 0 3px rgba(239, 192, 123, 0.22); }
+.preset-card { position: relative; }
+.preset-card[hidden] { display: none; }
+.preset-top { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 20px; }
+/* My Presets bookmark: a ribbon hanging from the card's top-right corner, filled gold when saved */
+.preset-mark {
+  position: absolute;
+  top: -1px;
+  right: 6px;
+  display: grid;
+  place-items: start center;
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #b07a1e;
+  cursor: pointer;
+}
+:where(:root[data-theme="dark"]) .preset-mark { color: var(--gold); }
+.preset-mark svg { width: 18px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; transition: transform 0.15s ease; }
+.preset-mark[aria-pressed="true"] svg { fill: var(--gold); stroke: #b07a1e; }
+.preset-mark:hover svg { transform: translateY(2px); }
+.preset-mark:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 4px; }
+/* All / My Presets */
+.preset-filter { display: flex; gap: 8px; margin: 4px 0 2px; }
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 16px;
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.preset-chip svg { width: 11px; height: 15px; fill: currentColor; }
+.preset-chip span { color: var(--muted); }
+.preset-chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--navy); font-weight: 700; }
+.preset-chip[aria-pressed="true"] span { color: var(--navy); }
+.preset-empty { margin: 8px 0 14px; padding: 16px; text-align: center; color: var(--muted); border: 1.5px dashed var(--border); border-radius: 12px; }
+.preset-empty[hidden] { display: none; }
 .preset-top strong { font-size: 1.1rem; line-height: 1.1; }
 .preset-medal {
   display: grid;
@@ -870,7 +913,7 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
   color: #b07a1e;               /* deeper gold so the line icon reads on white */
 }
 :where(:root[data-theme="dark"]) .preset-medal { color: var(--gold); }
-.preset-card[aria-selected="true"] .preset-medal { background: var(--gold); color: var(--navy); }
+.preset-card[aria-pressed="true"] .preset-medal { background: var(--gold); color: var(--navy); }
 .fx-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* The lights: Glass marble bulbs, white when off, on the same light gray as the Grid preview */
 .preset-bed {

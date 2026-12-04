@@ -379,7 +379,12 @@
         <select id="presets-device"></select>
       </div>
       <p class="hint" id="presets-hint"></p>
-      <div id="preset-gallery" class="preset-gallery" role="listbox" aria-label="Presets"></div>
+      <div class="preset-filter" role="group" aria-label="Show">
+        <button type="button" class="preset-chip" data-filter="all" aria-pressed="true">All <span id="preset-count-all"></span></button>
+        <button type="button" class="preset-chip" data-filter="mine" aria-pressed="false"><svg viewBox="0 0 18 24" aria-hidden="true"><path d="M2 1h14v21l-7-5-7 5z"/></svg>My Presets <span id="preset-count-mine"></span></button>
+      </div>
+      <div id="preset-gallery" class="preset-gallery" role="group" aria-label="Presets"></div>
+      <p id="preset-empty" class="preset-empty" hidden></p>
       <div class="preset-actions">
         <p class="status" id="presets-status" role="status"></p>
         <div class="row actions">
