@@ -302,6 +302,9 @@
     renderer.outputColorSpace = T.SRGBColorSpace;
     const canvas = renderer.domElement;
     canvas.className = 'house-3d';
+    // three.js sets display: block on the canvas itself, which would beat the stylesheet that hides
+    // it in Grid view and with My House. Leave showing and hiding to the stylesheet.
+    canvas.style.display = '';
     canvas.setAttribute('aria-hidden', 'true');
     container.prepend(canvas);
 
@@ -342,7 +345,7 @@
     let lastW = 0; let lastH = 0;
     function resize() {
       const w = container.clientWidth; const h = container.clientHeight;
-      if (!w || !h) return;
+      if (!w || !h || (opts.active && !opts.active())) return;
       lastW = w; lastH = h;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
