@@ -445,7 +445,8 @@ placeHouseLights(null);
 App.onHouseChanged(placeHouseLights);
 
 // Brick Home in 3D (house3d.js): the model replaces the flat drawing once three.js has loaded, and
-// the lights follow its roofline as it gently sways. It holds still while lights are being painted.
+// the lights follow its roofline. Drag sideways to turn the house (double-tap to reset); it goes back
+// to the front three-quarter view and holds still while lights are being painted.
 // Without WebGL the flat drawing above stays.
 let house3d = null;
 const houseBulbs = [...els.preview.querySelectorAll('.bulb')];
@@ -453,7 +454,7 @@ House3D.whenReady(() => {
   try {
     house3d = House3D.mount(els.preview, {
       count: GRID,
-      mode: 'sway',
+      mode: 'drag',
       active: () => els.preview.classList.contains('house') && !els.preview.classList.contains('photo'),
       onPlace: (pts) => pts.forEach(([x, y], i) => {
         houseBulbs[i].style.setProperty('--hx', `${x}%`);
@@ -494,7 +495,7 @@ function frame(ms) {
     }
     if (house3d) {
       house3d.setGlow(glow);
-      house3d.setMode(els.preview.classList.contains('paintable') ? 'fixed' : 'sway');
+      house3d.setMode(els.preview.classList.contains('paintable') ? 'fixed' : 'drag');
     }
   }
   requestAnimationFrame(frame);

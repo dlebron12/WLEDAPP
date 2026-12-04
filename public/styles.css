@@ -962,6 +962,19 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 .preview.house.three .house-art,
 .preview.house.photo .house-3d { display: none; }
 .preview.house.three .bulb { pointer-events: none; }
+/* Drag sideways turns the house; up and down still scrolls the page */
+.preview.house .house-3d { touch-action: pan-y; cursor: grab; }
+.preview.house .house-3d:active { cursor: grabbing; }
+.preview.house.paintable .house-3d { cursor: default; }
+.preview.house.three::after {
+  content: "Drag to turn";
+  position: absolute; right: 8px; bottom: 8px;
+  padding: 2px 9px; border-radius: 999px;
+  font-size: 0.75rem; color: #fff; background: rgba(10, 25, 28, 0.6);
+  pointer-events: none;
+}
+.preview.house.three.photo::after,
+.preview.house.three.paintable::after { display: none; }
 .preview.house.three.paintable .bulb { pointer-events: auto; }
 
 /* Presets: the house playing the chosen preset, kept in view while the cards scroll */

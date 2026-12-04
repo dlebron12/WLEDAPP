@@ -32,7 +32,8 @@ const cards = [...pre.gallery.querySelectorAll('.preset-card')].map((el) => ({
 }));
 
 // ---------- The house ----------
-// The chosen preset plays on the house at the top of the tab: the 3D Brick Home (house3d.js), or
+// The chosen preset plays on the house at the top of the tab: the 3D Brick Home (house3d.js, drag
+// sideways to turn it), or
 // the user's own photo with the lights where they marked them if they picked **My House**.
 // Until three.js loads (or without WebGL) it shows the flat Brick Home drawing from Controls.
 const STAGE_LIGHTS = 25;
@@ -69,7 +70,7 @@ House3D.whenReady(() => {
   try {
     stage.house3d = House3D.mount(stage.el, {
       count: STAGE_LIGHTS,
-      mode: 'sway',
+      mode: 'drag',
       active: () => presetsVisible && !stage.el.classList.contains('photo'),
       onPlace: placeStageLights,
     });
