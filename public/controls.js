@@ -444,6 +444,26 @@ function placeHouseLights(house) {
 placeHouseLights(null);
 App.onHouseChanged(placeHouseLights);
 
+// Brick Home in 3D (house3d.js): the model replaces the flat drawing once three.js has loaded, and
+// the lights follow its roofline as it gently sways. It holds still while lights are being painted.
+// Without WebGL the flat drawing above stays.
+let house3d = null;
+const houseBulbs = [...els.preview.querySelectorAll('.bulb')];
+House3D.whenReady(() => {
+  try {
+    house3d = House3D.mount(els.preview, {
+      count: GRID,
+      mode: 'sway',
+      active: () => els.preview.classList.contains('house') && !els.preview.classList.contains('photo'),
+      onPlace: (pts) => pts.forEach(([x, y], i) => {
+        houseBulbs[i].style.setProperty('--hx', `${x}%`);
+        houseBulbs[i].style.setProperty('--hy', `${y}%`);
+      }),
+    });
+    els.preview.classList.add('three');
+  } catch { /* no WebGL: keep the drawing */ }
+});
+
 function setView(view) {
   els.preview.classList.toggle('house', view === 'house');
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
@@ -460,6 +480,7 @@ function frame(ms) {
     const t = (ms / 1000) * Effects.speedFactor(speed);
     const bri = 0.35 + 0.65 * (brightness / 255); // keep dim settings visible on screen
 
+    const glow = house3d ? [] : null;
     for (let i = 0; i < GRID; i++) {
       let c = color;
       let level = 1;
@@ -469,6 +490,11 @@ function frame(ms) {
         else level = 0; // nothing previewed yet
       } else [c, level] = Effects.frame(effect, i, GRID, t, color); // effects.js
       paintBulb(bulbs[i], c, level * bri);
+      if (glow) glow.push([c, level * bri]);
+    }
+    if (house3d) {
+      house3d.setGlow(glow);
+      house3d.setMode(els.preview.classList.contains('paintable') ? 'fixed' : 'sway');
     }
   }
   requestAnimationFrame(frame);

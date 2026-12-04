@@ -954,3 +954,26 @@ body.welcome { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 32px max
 .preset-actions .status { margin: 0 0 8px; }
 @media (max-width: 380px) { .preset-gallery { grid-template-columns: 1fr 1fr; gap: 8px; } .preset-bulb { width: 10px; } }
 #presets-device-field.single select { appearance: none; pointer-events: none; background-image: none; }
+
+/* ================= Brick Home in 3D (house3d.js) ================= */
+/* The 3D model replaces the flat drawing once it has loaded; the bulbs stay on top of it. */
+.preview .house-3d { display: none; }
+.preview.house .house-3d { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.preview.house.three .house-art,
+.preview.house.photo .house-3d { display: none; }
+.preview.house.three .bulb { pointer-events: none; }
+.preview.house.three.paintable .bulb { pointer-events: auto; }
+
+/* Presets: the house playing the chosen preset, kept in view while the cards scroll */
+.preset-stage {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 -4px 8px;
+  padding: 8px 4px 10px;
+  background: var(--card);
+}
+.preset-playing { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
+.preset-playing strong { color: var(--text); font-weight: 600; }
+.preset-stage .preview.house { background: #103236; }
+@media (max-height: 640px) { .preset-stage { position: static; } }

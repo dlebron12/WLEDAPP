@@ -379,6 +379,13 @@
         <select id="presets-device"></select>
       </div>
       <p class="hint" id="presets-hint"></p>
+      <!-- The house, playing the chosen preset; stays in view while the cards scroll -->
+      <div class="preset-stage">
+        <p class="preset-playing">Playing <strong id="preset-playing"></strong></p>
+        <div id="preset-house" class="preview house" aria-label="The chosen preset playing on the house">
+          <img class="house-photo" id="preset-photo" alt="" hidden>
+        </div>
+      </div>
       <div class="preset-filter" role="group" aria-label="Show">
         <button type="button" class="preset-chip" data-filter="all" aria-pressed="true">All <span id="preset-count-all"></span></button>
         <button type="button" class="preset-chip" data-filter="mine" aria-pressed="false"><svg viewBox="0 0 18 24" aria-hidden="true"><path d="M2 1h14v21l-7-5-7 5z"/></svg>My Presets <span id="preset-count-mine"></span></button>
@@ -488,12 +495,14 @@
   <script src="/app.js"></script>
   <script src="/setup.js"></script>
   <script src="/house.js"></script>
+  <script src="/house3d.js"></script>
   <script src="/effects.js"></script>
   <script src="/controls.js"></script>
   <script src="/presets.js"></script>
   <script src="/zones.js"></script>
   <script src="/dashboard.js"></script>
   <script src="/settings.js"></script>
+  <script type="module" src="/three-loader.js"></script>
   <script src="/guide.js"></script>
 </body>
 </html>
