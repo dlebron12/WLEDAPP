@@ -6,22 +6,223 @@
   <title>Light Ops</title>
   <link rel="icon" type="image/png" href="/img/logo-mark.png">
   <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
 </head>
 <body class="app">
   <header class="topbar">
-    <a class="brand-lockup" href="#controls" aria-label="Light Ops">
-      <img src="/img/logo-mark.png" alt="" width="233" height="96" class="mark">
-      <img src="/img/logo-wordmark.png" alt="Light Ops" width="358" height="52" class="wordmark">
+    <a class="brand-lockup" href="#dashboard">
+      <img src="/img/logo-header.webp" alt="Light Ops Permanent Lighting" width="435" height="100" class="logo-text">
     </a>
     <nav class="tabs nav" role="tablist">
+      <button class="tab" role="tab" data-tab="dashboard" aria-controls="tab-dashboard">Dashboard</button>
       <button class="tab" role="tab" data-tab="controls" aria-controls="tab-controls">Controls</button>
+      <button class="tab" role="tab" data-tab="presets" aria-controls="tab-presets">Presets</button>
       <button class="tab" role="tab" data-tab="setup" aria-controls="tab-setup">Setup</button>
+      <button class="tab" role="tab" data-tab="settings" aria-controls="tab-settings">Settings</button>
     </nav>
     <div class="account">
       <span id="username">…</span>
       <button id="logout" class="link">Sign out</button>
     </div>
   </header>
+
+  <!-- Getting-started guide (guide.js): shown after an account is created, until finished or skipped -->
+  <aside id="guide" class="guide card wide" aria-labelledby="guide-title" hidden>
+    <div class="guide-head">
+      <span class="guide-kicker">Getting started · <span id="guide-count"></span></span>
+      <button type="button" id="guide-skip" class="link">Skip guide</button>
+    </div>
+    <ol class="guide-progress" id="guide-progress" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+    <h2 id="guide-title"></h2>
+    <p id="guide-text"></p>
+    <p class="hint" id="guide-hint"></p>
+    <div class="row guide-actions">
+      <button type="button" id="guide-back" class="secondary inline">Back</button>
+      <button type="button" id="guide-show" class="secondary inline" hidden>Show me</button>
+      <button type="button" id="guide-next" class="primary inline">Next</button>
+    </div>
+  </aside>
+
+  <!-- ================= Dashboard ================= -->
+  <main class="card wide" id="tab-dashboard" role="tabpanel" hidden>
+    <h2>Dashboard</h2>
+
+    <div id="dash-empty" class="empty-state" hidden>
+      <p>No controllers set up yet.</p>
+      <button type="button" class="primary inline" data-goto="setup">Go to Setup</button>
+    </div>
+
+    <div id="dash-body" hidden>
+      <!-- The controller in use (shared with Controls) -->
+      <section class="dash-panel" aria-labelledby="dash-device-label">
+        <div class="dash-head">
+          <div class="field dash-device">
+            <label for="dash-device" id="dash-device-label">Controller</label>
+            <select id="dash-device"></select>
+          </div>
+          <span id="dash-online" class="pill">Checking…</span>
+        </div>
+        <ul id="dash-facts" class="facts"></ul>
+        <div class="power-row">
+          <button type="button" id="power" class="power" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.4 6.6a8 8 0 1 0 11.2 0" /></svg>
+            <span id="power-label">On/Off</span>
+          </button>
+          <div>
+            <p class="power-state" id="power-state">Lights are off</p>
+            <p class="hint" id="dash-clock"></p>
+          </div>
+        </div>
+        <p class="status" id="power-status" role="status"></p>
+
+        <!-- Named schedules: swipe left on one to delete it, tap it to edit it -->
+        <hr class="navy-rule">
+        <h3 id="schedules-title">Available Schedules</h3>
+        <ul class="schedule-list" id="schedule-list" aria-labelledby="schedules-title"></ul>
+        <p class="hint" id="schedules-empty">No schedules yet. Tap <strong>Create a Schedule</strong> to turn the lights on and off by themselves.</p>
+        <p class="hint" id="schedules-tip" hidden>Tap a schedule to change it, or swipe it left to delete it.</p>
+        <p class="status" id="schedules-status" role="status"></p>
+        <button type="button" class="primary inline" id="schedule-create">Create a Schedule</button>
+      </section>
+
+      <!-- Zones: made on Controls; switched on and off here -->
+      <section class="dash-panel" id="dash-zones" aria-labelledby="dash-zones-title">
+        <div class="dash-head">
+          <h3 id="dash-zones-title">Zones</h3>
+          <button type="button" class="link" id="dash-zones-manage">Manage zones</button>
+        </div>
+        <ul class="dash-zone-list" id="dash-zone-list"></ul>
+        <p class="hint" id="dash-zones-empty">No zones yet. Create zones in <strong>Zones</strong> on the <strong>Controls</strong> tab to switch parts of your lights on and off here.</p>
+        <p class="status" id="dash-zones-status" role="status"></p>
+      </section>
+
+      <!-- Schedule: written to the controller's own timers -->
+      <section class="dash-panel" id="schedule-section" aria-labelledby="schedule-title" hidden>
+        <div class="dash-head">
+          <h3 id="schedule-title">New schedule</h3>
+          <label class="switch">
+            <input type="checkbox" id="schedule-enabled" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>Active</span>
+          </label>
+        </div>
+        <form id="schedule-form" novalidate>
+          <label>Name <input type="text" id="schedule-name" maxlength="40" placeholder="e.g. Evenings" required></label>
+          <div class="field">
+            <div class="applies-row">
+              <strong id="applies-label">Applies to</strong>
+              <div class="segmented" role="group" aria-labelledby="applies-label" id="schedule-applies">
+                <button type="button" data-applies="all" aria-pressed="true">Whole controller</button>
+                <button type="button" data-applies="zones" aria-pressed="false">Zones</button>
+              </div>
+            </div>
+            <div class="zone-picks" id="schedule-zones" role="group" aria-label="Zones this schedule switches" hidden></div>
+            <p class="hint" id="schedule-zones-hint" hidden></p>
+          </div>
+          <label class="switch all-day">
+            <input type="checkbox" id="schedule-allday">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>All day</span>
+          </label>
+          <div class="grid-2" id="schedule-times">
+            <label>Lights on <input type="time" id="schedule-start" value="18:00" required></label>
+            <label>Lights off <input type="time" id="schedule-end" value="23:00" required></label>
+          </div>
+          <div class="field">
+            <span class="label" id="days-label">Days</span>
+            <div class="days" role="group" aria-labelledby="days-label" id="schedule-days"></div>
+          </div>
+          <div class="field">
+            <label for="schedule-tz">Time zone</label>
+            <select id="schedule-tz"></select>
+            <p class="hint" id="schedule-tz-note"></p>
+            <p class="hint">All schedules on this controller use the same time zone.</p>
+          </div>
+          <p class="schedule-summary" id="schedule-summary"></p>
+          <p class="status" id="schedule-status" role="status"></p>
+          <div class="row">
+            <button type="submit" class="primary inline" id="schedule-save">Save schedule</button>
+            <button type="button" class="secondary inline" id="schedule-cancel">Cancel</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= Settings ================= -->
+  <main class="card wide" id="tab-settings" role="tabpanel" hidden>
+    <h2>Settings</h2>
+    <div class="settings-body">
+      <section class="dash-panel" id="appearance-section" aria-labelledby="appearance-title">
+        <h3 id="appearance-title">Appearance</h3>
+        <div class="segmented theme-choice" role="group" aria-labelledby="appearance-title">
+          <button type="button" data-theme-choice="auto" aria-pressed="true">Automatic</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </div>
+        <p class="hint" id="theme-note"></p>
+        <p class="status" id="theme-status" role="status"></p>
+        <div class="row">
+          <button type="button" class="primary inline" id="theme-apply" disabled>Apply</button>
+        </div>
+      </section>
+
+      <section class="dash-panel" id="house-section" aria-labelledby="house-title">
+        <h3 id="house-title">House type</h3>
+        <p class="hint">The house the light <strong>Preview</strong> on <strong>Controls</strong> is drawn on.</p>
+        <div class="house-choices" role="group" aria-labelledby="house-title">
+          <button type="button" class="house-choice" data-house="brick" aria-pressed="true">
+            <img src="/img/house-brick.webp" alt="" width="480" height="307" class="house-thumb">
+            <span class="house-name"><strong>Brick Home</strong><small>Default</small></span>
+          </button>
+          <button type="button" class="house-choice" data-house="mine" aria-pressed="false">
+            <span class="house-thumb house-thumb-mine" id="mine-thumb">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+            </span>
+            <span class="house-name"><strong>My House</strong><small>Your own photo</small></span>
+          </button>
+        </div>
+
+        <div id="my-house" class="my-house" hidden>
+          <div class="row">
+            <button type="button" id="photo-upload" class="secondary inline">Upload a photo of your house</button>
+          </div>
+          <input type="file" id="photo-input" accept="image/*,.heic,.heif" hidden>
+          <p class="hint" id="photo-hint">A photo from the front, taken from the street, works best. JPEG, PNG, HEIC or WebP.</p>
+
+          <div id="line-editor" class="line-editor" hidden>
+            <p class="editor-instructions"><strong>Mark where your lights are installed.</strong>
+              Tap along the roofline from one end to the other, at each corner. For another roofline
+              (for example the garage), tap <strong>New line</strong> first.</p>
+            <div class="photo-stage" id="photo-stage">
+              <img id="photo-img" alt="Your house">
+              <svg id="photo-lines" aria-hidden="true"></svg>
+            </div>
+            <div class="row editor-tools">
+              <button type="button" id="line-new" class="secondary inline">New line</button>
+              <button type="button" id="line-undo" class="secondary inline">Undo</button>
+              <button type="button" id="line-clear" class="secondary inline">Clear</button>
+            </div>
+            <p class="hint" id="lines-info"></p>
+          </div>
+        </div>
+
+        <p class="status" id="house-status" role="status"></p>
+        <div class="row">
+          <button type="button" class="primary inline" id="house-save" disabled>Save house</button>
+        </div>
+      </section>
+
+      <section class="dash-panel" aria-labelledby="account-title">
+        <h3 id="account-title">Account</h3>
+        <p class="account-line">Signed in as <strong id="settings-username"></strong></p>
+        <div class="row">
+          <button type="button" id="guide-restart" class="secondary inline">Show the setup guide again</button>
+          <button type="button" id="settings-logout" class="secondary inline">Sign out</button>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <!-- ================= Controls ================= -->
   <main class="card wide" id="tab-controls" role="tabpanel" hidden>
@@ -40,7 +241,7 @@
 
     <fieldset id="settings" disabled hidden>
       <div class="field" id="strip-field">
-        <label for="strip">Strip</label>
+        <label for="strip" id="strip-label">Strip</label>
         <select id="strip"></select>
       </div>
 
@@ -52,7 +253,38 @@
           <option value="blink">Blink</option>
           <option value="twinkle">Twinkle</option>
           <option value="colorful">Colorful</option>
+          <option value="repeated">Repeated Pattern</option>
+          <optgroup label="More effects (see Presets)">
+            <option value="breathe">Breathe</option>
+            <option value="candle">Candle</option>
+            <option value="sparkle">Sparkle</option>
+            <option value="fireworks">Fireworks</option>
+            <option value="wipe">Wipe</option>
+            <option value="chase">Chase</option>
+            <option value="meteor">Meteor</option>
+            <option value="rainbow">Rainbow</option>
+            <option value="fire">Fire</option>
+          </optgroup>
         </select>
+      </div>
+
+      <!-- Repeated Pattern: how many lights the pattern covers (num_lights_rp) and its colors -->
+      <div class="field" id="rp-field" hidden>
+        <label for="num_lights_rp">Repeat every</label>
+        <select id="num_lights_rp">
+          <option value="2">2 lights</option>
+          <option value="3">3 lights</option>
+          <option value="5">5 lights</option>
+          <option value="10">10 lights</option>
+        </select>
+      </div>
+      <div class="pattern-box" id="rp-box" hidden>
+        <span class="label" id="rp-title">Pattern</span>
+        <div id="rp-colors" class="rp-colors"></div>
+        <div class="rp-actions">
+          <button type="button" id="rp-preview" class="primary inline">Preview</button>
+          <span id="rp-note" class="hint"></span>
+        </div>
       </div>
 
       <div class="grid-2">
@@ -62,7 +294,7 @@
         </div>
         <div class="field">
           <label for="brightness">Brightness <output id="brightness-val"></output></label>
-          <input type="range" id="brightness" min="1" max="255">
+          <input type="range" id="brightness" class="brightness-slider" min="1" max="255">
         </div>
         <div class="field" id="speed-field">
           <label for="speed">Speed <output id="speed-val"></output></label>
@@ -71,14 +303,29 @@
       </div>
 
       <div class="field">
-        <div class="preview-head">
+        <div class="preview-bar">
           <span class="label">Preview <span id="preview-scale" class="hint-inline"></span></span>
-          <span id="individual-tools" hidden>
-            Click a light to paint it with the color ·
-            <button type="button" id="fill-all" class="link">Fill all</button>
-          </span>
+          <div class="segmented" role="group" aria-label="Preview style">
+            <button type="button" data-view="grid" aria-pressed="true">Grid</button>
+            <button type="button" data-view="house" aria-pressed="false">House</button>
+          </div>
         </div>
-        <div id="preview" class="preview" aria-label="Live preview of the lights"></div>
+        <p id="individual-tools" class="paint-instruction" hidden><strong>Tap a light to choose its color</strong></p>
+        <!-- Individual Light: color panel that opens at the light that was tapped -->
+        <div id="light-popover" class="light-popover" role="dialog" aria-labelledby="light-popover-title" hidden>
+          <div class="light-popover-head">
+            <strong id="light-popover-title">Light 1</strong>
+            <button type="button" id="light-popover-done" class="link">Done</button>
+          </div>
+          <div id="light-swatches" class="light-swatches"></div>
+          <label class="light-more">More colors <input type="color" id="light-picker" aria-label="Any color for this light"></label>
+        </div>
+        <div id="preview" class="preview" aria-label="Live preview of the lights">
+          <img class="house-photo" id="preview-photo" alt="" hidden>
+          <!-- House view backdrop: the snowy brick ranch (Brick Home).
+               The lights are placed along its roofline by controls.js (same 1000 x 640 coordinates). -->
+          <svg class="house-art" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="hb-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071a1d"/><stop offset="0.6" stop-color="#103236"/><stop offset="1" stop-color="#1d4a4a"/></linearGradient><linearGradient id="hb-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe8ee"/><stop offset="1" stop-color="#b9c7d2"/></linearGradient><linearGradient id="hb-roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset="1" stop-color="#d3dde6"/></linearGradient><linearGradient id="hb-warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a6"/><stop offset="1" stop-color="#f0a54a"/></linearGradient><linearGradient id="hb-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="hb-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5236"/><stop offset="1" stop-color="#5e3d27"/></linearGradient><pattern id="hb-brick" patternUnits="userSpaceOnUse" width="34" height="18"><rect width="34" height="18" fill="#6e2f22"/><rect x="1" y="1" width="32" height="7" fill="#9a4a35"/><rect x="-16" y="10" width="32" height="7" fill="#8c4230"/><rect x="18" y="10" width="32" height="7" fill="#8c4230"/></pattern><pattern id="hb-lap" patternUnits="userSpaceOnUse" width="40" height="14"><rect width="40" height="14" fill="#e9dcc0"/><rect y="12" width="40" height="2" fill="#c9b893"/></pattern><filter id="hb-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter><filter id="hb-wash" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter></defs><rect width="1000" height="640" fill="url(#hb-sky)"/><circle cx="324" cy="50" r="1.4" fill="#fff" opacity="0.34"/><circle cx="536" cy="121" r="0.7" fill="#fff" opacity="0.58"/><circle cx="37" cy="143" r="0.7" fill="#fff" opacity="0.35"/><circle cx="425" cy="273" r="0.7" fill="#fff" opacity="0.42"/><circle cx="627" cy="313" r="1.3" fill="#fff" opacity="0.52"/><circle cx="976" cy="15" r="1.6" fill="#fff" opacity="0.46"/><circle cx="144" cy="39" r="1.0" fill="#fff" opacity="0.75"/><circle cx="181" cy="192" r="1.4" fill="#fff" opacity="0.50"/><circle cx="548" cy="21" r="0.7" fill="#fff" opacity="0.41"/><circle cx="680" cy="141" r="1.0" fill="#fff" opacity="0.62"/><circle cx="453" cy="99" r="1.6" fill="#fff" opacity="0.68"/><circle cx="244" cy="190" r="1.2" fill="#fff" opacity="0.78"/><circle cx="729" cy="95" r="1.8" fill="#fff" opacity="0.36"/><circle cx="418" cy="250" r="0.8" fill="#fff" opacity="0.57"/><circle cx="39" cy="221" r="1.5" fill="#fff" opacity="0.62"/><circle cx="875" cy="104" r="1.4" fill="#fff" opacity="0.63"/><circle cx="580" cy="151" r="1.6" fill="#fff" opacity="0.82"/><circle cx="474" cy="219" r="0.7" fill="#fff" opacity="0.69"/><circle cx="647" cy="328" r="1.6" fill="#fff" opacity="0.46"/><circle cx="386" cy="221" r="0.6" fill="#fff" opacity="0.55"/><circle cx="168" cy="39" r="0.7" fill="#fff" opacity="0.72"/><circle cx="129" cy="82" r="1.1" fill="#fff" opacity="0.78"/><circle cx="81" cy="148" r="1.3" fill="#fff" opacity="0.79"/><circle cx="819" cy="285" r="0.9" fill="#fff" opacity="0.53"/><circle cx="359" cy="292" r="1.7" fill="#fff" opacity="0.38"/><circle cx="176" cy="77" r="0.9" fill="#fff" opacity="0.57"/><circle cx="589" cy="87" r="0.6" fill="#fff" opacity="0.53"/><circle cx="369" cy="187" r="1.7" fill="#fff" opacity="0.68"/><circle cx="515" cy="204" r="1.4" fill="#fff" opacity="0.33"/><circle cx="900" cy="257" r="1.6" fill="#fff" opacity="0.74"/><circle cx="392" cy="132" r="0.7" fill="#fff" opacity="0.65"/><circle cx="62" cy="22" r="0.9" fill="#fff" opacity="0.39"/><circle cx="340" cy="17" r="0.6" fill="#fff" opacity="0.38"/><circle cx="101" cy="120" r="0.6" fill="#fff" opacity="0.78"/><circle cx="614" cy="49" r="0.9" fill="#fff" opacity="0.49"/><circle cx="364" cy="41" r="1.6" fill="#fff" opacity="0.85"/><circle cx="466" cy="160" r="0.7" fill="#fff" opacity="0.36"/><circle cx="343" cy="87" r="1.6" fill="#fff" opacity="0.39"/><circle cx="23" cy="314" r="1.2" fill="#fff" opacity="0.38"/><circle cx="543" cy="9" r="1.2" fill="#fff" opacity="0.84"/><circle cx="863" cy="230" r="0.9" fill="#fff" opacity="0.50"/><circle cx="167" cy="255" r="1.2" fill="#fff" opacity="0.73"/><circle cx="330" cy="74" r="1.6" fill="#fff" opacity="0.84"/><circle cx="853" cy="266" r="1.6" fill="#fff" opacity="0.71"/><circle cx="227" cy="171" r="1.0" fill="#fff" opacity="0.32"/><circle cx="28" cy="92" r="0.9" fill="#fff" opacity="0.68"/><circle cx="957" cy="148" r="1.7" fill="#fff" opacity="0.84"/><circle cx="955" cy="120" r="0.9" fill="#fff" opacity="0.42"/><circle cx="197" cy="67" r="1.3" fill="#fff" opacity="0.80"/><circle cx="840" cy="158" r="1.4" fill="#fff" opacity="0.74"/><circle cx="85" cy="218" r="1.7" fill="#fff" opacity="0.73"/><circle cx="750" cy="158" r="0.8" fill="#fff" opacity="0.73"/><circle cx="333" cy="264" r="1.8" fill="#fff" opacity="0.52"/><circle cx="401" cy="312" r="1.5" fill="#fff" opacity="0.39"/><circle cx="127" cy="50" r="1.7" fill="#fff" opacity="0.74"/><circle cx="146" cy="273" r="1.8" fill="#fff" opacity="0.66"/><circle cx="350" cy="181" r="0.8" fill="#fff" opacity="0.31"/><circle cx="971" cy="214" r="1.2" fill="#fff" opacity="0.81"/><circle cx="434" cy="288" r="1.6" fill="#fff" opacity="0.42"/><circle cx="252" cy="97" r="0.9" fill="#fff" opacity="0.62"/><circle cx="259" cy="138" r="0.8" fill="#fff" opacity="0.80"/><circle cx="354" cy="151" r="1.3" fill="#fff" opacity="0.80"/><circle cx="421" cy="303" r="1.2" fill="#fff" opacity="0.59"/><circle cx="524" cy="6" r="1.1" fill="#fff" opacity="0.40"/><circle cx="4" cy="264" r="0.8" fill="#fff" opacity="0.56"/><circle cx="725" cy="184" r="1.0" fill="#fff" opacity="0.59"/><circle cx="555" cy="259" r="0.7" fill="#fff" opacity="0.61"/><circle cx="248" cy="91" r="1.5" fill="#fff" opacity="0.58"/><circle cx="562" cy="251" r="1.7" fill="#fff" opacity="0.54"/><circle cx="613" cy="167" r="1.2" fill="#fff" opacity="0.68"/><path d="M0 520 Q 260 488 520 505 T 1000 495 L1000 640 L0 640 Z" fill="#9fb2bf"/><polygon points="-35,560 115,560 40,421" fill="#0a1f20"/><polygon points="-35,560 32,548 115,560" fill="#dfe8ee" opacity="0.75"/><polygon points="-22,487 102,487 40,349" fill="#0a1f20"/><polygon points="-22,487 34,475 102,487" fill="#dfe8ee" opacity="0.75"/><polygon points="-8,415 88,415 40,276" fill="#0a1f20"/><polygon points="-8,415 35,403 88,415" fill="#dfe8ee" opacity="0.75"/><polygon points="6,342 74,342 40,204" fill="#0a1f20"/><polygon points="6,342 37,330 74,342" fill="#dfe8ee" opacity="0.75"/><polygon points="55,545 165,545 110,440" fill="#0a1f20"/><polygon points="55,545 104,533 165,545" fill="#dfe8ee" opacity="0.75"/><polygon points="65,490 155,490 110,385" fill="#0a1f20"/><polygon points="65,490 105,478 155,490" fill="#dfe8ee" opacity="0.75"/><polygon points="75,435 145,435 110,330" fill="#0a1f20"/><polygon points="75,435 106,423 145,435" fill="#dfe8ee" opacity="0.75"/><polygon points="85,380 135,380 110,275" fill="#0a1f20"/><polygon points="85,380 107,368 135,380" fill="#dfe8ee" opacity="0.75"/><polygon points="835,560 985,560 910,417" fill="#0a1f20"/><polygon points="835,560 902,548 985,560" fill="#dfe8ee" opacity="0.75"/><polygon points="848,485 972,485 910,342" fill="#0a1f20"/><polygon points="848,485 904,473 972,485" fill="#dfe8ee" opacity="0.75"/><polygon points="862,410 958,410 910,268" fill="#0a1f20"/><polygon points="862,410 905,398 958,410" fill="#dfe8ee" opacity="0.75"/><polygon points="876,336 944,336 910,193" fill="#0a1f20"/><polygon points="876,336 907,324 944,336" fill="#dfe8ee" opacity="0.75"/><polygon points="915,548 1035,548 975,435" fill="#0a1f20"/><polygon points="915,548 969,536 1035,548" fill="#dfe8ee" opacity="0.75"/><polygon points="926,489 1024,489 975,375" fill="#0a1f20"/><polygon points="926,489 970,477 1024,489" fill="#dfe8ee" opacity="0.75"/><polygon points="937,429 1013,429 975,316" fill="#0a1f20"/><polygon points="937,429 971,417 1013,429" fill="#dfe8ee" opacity="0.75"/><polygon points="947,370 1003,370 975,256" fill="#0a1f20"/><polygon points="947,370 972,358 1003,370" fill="#dfe8ee" opacity="0.75"/><polygon points="815,540 905,540 860,456" fill="#0a1f20"/><polygon points="815,540 856,528 905,540" fill="#dfe8ee" opacity="0.75"/><polygon points="823,496 897,496 860,412" fill="#0a1f20"/><polygon points="823,496 856,484 897,496" fill="#dfe8ee" opacity="0.75"/><polygon points="831,452 889,452 860,368" fill="#0a1f20"/><polygon points="831,452 857,440 889,452" fill="#dfe8ee" opacity="0.75"/><polygon points="839,408 881,408 860,324" fill="#0a1f20"/><polygon points="839,408 858,396 881,408" fill="#dfe8ee" opacity="0.75"/><rect x="0" y="536" width="1000" height="104" fill="url(#hb-snow)"/><polygon points="352,545 432,545 470,640 300,640" fill="#eef3f7"/><polygon points="680,545 840,545 900,640 640,640" fill="#c8d3dc"/><rect x="606" y="178" width="46" height="100" fill="url(#hb-brick)"/><rect x="600" y="170" width="58" height="12" rx="4" fill="#f4f7fa"/><polygon points="128,342 872,342 790,246 290,246" fill="url(#hb-roof)"/><polygon points="128,342 872,342 868,350 132,350" fill="#b8c6d2"/><rect x="146" y="348" width="708" height="198" fill="url(#hb-brick)"/><rect x="146" y="348" width="708" height="30" fill="url(#hb-shade)"/><polygon points="286,342 392,214 498,342" fill="url(#hb-lap)"/><polyline points="276,346 392,206 508,346" fill="none" stroke="#f4f7fa" stroke-width="12" stroke-linejoin="round"/><rect x="372" y="262" width="40" height="44" fill="#fff"/><rect x="377" y="267" width="30" height="34" fill="url(#hb-warm)"/><rect x="390.5" y="267" width="3" height="34" fill="#fff"/><rect x="300" y="350" width="16" height="140" fill="#f1ece2"/><rect x="292" y="488" width="32" height="56" fill="#8d8f93"/><rect x="292" y="488" width="32" height="6" fill="#a7a9ad"/><rect x="468" y="350" width="16" height="140" fill="#f1ece2"/><rect x="460" y="488" width="32" height="56" fill="#8d8f93"/><rect x="460" y="488" width="32" height="6" fill="#a7a9ad"/><rect x="292" y="346" width="200" height="10" fill="#f1ece2"/><rect x="356" y="386" width="72" height="150" fill="#fff"/><rect x="363" y="393" width="58" height="143" fill="#5a3a28"/><rect x="370" y="404" width="20" height="34" fill="#4c3021"/><rect x="394" y="404" width="20" height="34" fill="#4c3021"/><rect x="370" y="452" width="20" height="34" fill="#4c3021"/><rect x="394" y="452" width="20" height="34" fill="#4c3021"/><rect x="370" y="496" width="20" height="34" fill="#4c3021"/><rect x="394" y="496" width="20" height="34" fill="#4c3021"/><circle cx="392" cy="424" r="15" fill="none" stroke="#2c5a34" stroke-width="7"/><circle cx="392" cy="437" r="3.5" fill="#c4372f"/><circle cx="412" cy="470" r="3" fill="#d9b45a"/><rect x="330" y="536" width="124" height="10" fill="#9da0a5"/><rect x="166" y="380" width="104" height="104" fill="#f4efe4"/><rect x="172" y="386" width="92" height="92" fill="url(#hb-warm)"/><rect x="216.5" y="386" width="3" height="92" fill="#f4efe4"/><rect x="172" y="430.5" width="92" height="3" fill="#f4efe4"/><rect x="162" y="484" width="112" height="7" fill="#e6e0d4"/><rect x="534" y="380" width="116" height="104" fill="#f4efe4"/><rect x="540" y="386" width="104" height="92" fill="url(#hb-warm)"/><rect x="590.5" y="386" width="3" height="92" fill="#f4efe4"/><rect x="540" y="430.5" width="104" height="3" fill="#f4efe4"/><rect x="530" y="484" width="124" height="7" fill="#e6e0d4"/><rect x="666" y="392" width="170" height="154" fill="#f4efe4"/><rect x="674" y="400" width="154" height="146" fill="url(#hb-wood)"/><rect x="680.0" y="408" width="31" height="18" fill="url(#hb-warm)" opacity="0.9"/><rect x="717.5" y="408" width="31" height="18" fill="url(#hb-warm)" opacity="0.9"/><rect x="755.0" y="408" width="31" height="18" fill="url(#hb-warm)" opacity="0.9"/><rect x="792.5" y="408" width="31" height="18" fill="url(#hb-warm)" opacity="0.9"/><rect x="680.0" y="436" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="717.5" y="436" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="755.0" y="436" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="792.5" y="436" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="680.0" y="470" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="717.5" y="470" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="755.0" y="470" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="792.5" y="470" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="680.0" y="504" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="717.5" y="504" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="755.0" y="504" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><rect x="792.5" y="504" width="31" height="28" fill="none" stroke="#4b2f1d" stroke-width="2"/><circle cx="84" cy="402" r="30" fill="#ffcf7a" opacity="0.35" filter="url(#hb-soft)"/><rect x="81" y="412" width="6" height="128" fill="#1d2326"/><rect x="72" y="384" width="24" height="30" rx="3" fill="#ffd58a" stroke="#1d2326" stroke-width="4"/><rect x="70" y="378" width="28" height="7" fill="#1d2326"/><ellipse cx="180" cy="540" rx="30" ry="18" fill="#163a2c"/><ellipse cx="177" cy="528" rx="24" ry="8" fill="#f1f5f8"/><ellipse cx="250" cy="540" rx="26" ry="18" fill="#163a2c"/><ellipse cx="247" cy="528" rx="21" ry="8" fill="#f1f5f8"/><ellipse cx="520" cy="540" rx="26" ry="18" fill="#163a2c"/><ellipse cx="517" cy="528" rx="21" ry="8" fill="#f1f5f8"/><ellipse cx="588" cy="540" rx="30" ry="18" fill="#163a2c"/><ellipse cx="585" cy="528" rx="24" ry="8" fill="#f1f5f8"/><ellipse cx="636" cy="540" rx="22" ry="18" fill="#163a2c"/><ellipse cx="633" cy="528" rx="18" ry="8" fill="#f1f5f8"/><ellipse cx="872" cy="540" rx="24" ry="18" fill="#163a2c"/><ellipse cx="869" cy="528" rx="19" ry="8" fill="#f1f5f8"/><circle cx="500" cy="120" r="200" fill="#bfe3dd" opacity="0.05" filter="url(#hb-wash)"/></svg>
+        </div>
       </div>
 
       <p id="status" class="status" role="status"></p>
@@ -88,6 +335,64 @@
         <button type="button" id="apply" class="primary">Apply</button>
       </div>
     </fieldset>
+
+    <!-- Zones: ranges of lights with their own look (zones.js) -->
+    <section id="zones-section" class="zones" aria-labelledby="zones-title" hidden>
+      <div class="zones-head">
+        <h3 id="zones-title">Zones</h3>
+        <button type="button" id="zone-add" class="link">+ Create zone</button>
+      </div>
+      <p class="hint">Control part of your lights on its own: give a zone a range of lights, then choose it
+        in <strong>Strip or zone</strong> above to set its default look. Lights are numbered across all strips.</p>
+      <figure class="zone-thread" id="zone-thread" aria-label="Map of the controller's lights and zones"></figure>
+      <ul id="zone-list" class="zone-list"></ul>
+      <p id="zone-empty" class="hint">No zones yet. Tap <strong>+ Create zone</strong> for a part of the house you want to light differently, like the front door or the garage.</p>
+
+      <form id="zone-form" class="subform" hidden novalidate>
+        <strong id="zone-form-title">Create zone</strong>
+        <label>Name <input id="zone-name" maxlength="30" placeholder="e.g. Front door" autocomplete="off"></label>
+        <div class="zone-range">
+          <label>First light <input type="number" id="zone-start" min="1" inputmode="numeric"></label>
+          <label>Last light <input type="number" id="zone-end" min="1" inputmode="numeric"></label>
+        </div>
+        <p class="hint" id="zone-form-hint"></p>
+        <p class="message" id="zone-form-error" role="alert"></p>
+        <div class="row">
+          <button type="submit" class="primary inline" id="zone-save">Create zone</button>
+          <button type="button" class="secondary inline" id="zone-cancel">Cancel</button>
+        </div>
+      </form>
+      <p class="status" id="zone-status" role="status"></p>
+    </section>
+  </main>
+
+  <!-- ================= Presets (presets.js) ================= -->
+  <main class="card wide" id="tab-presets" role="tabpanel" hidden>
+    <h2>Presets</h2>
+    <div id="presets-empty" class="empty-state" hidden>
+      <p>No controllers set up yet.</p>
+      <button type="button" class="primary inline" data-goto="setup">Go to Setup</button>
+    </div>
+    <div id="presets-body">
+      <div class="field" id="presets-device-field">
+        <label for="presets-device">Controller</label>
+        <select id="presets-device"></select>
+      </div>
+      <p class="hint" id="presets-hint"></p>
+      <div class="preset-filter" role="group" aria-label="Show">
+        <button type="button" class="preset-chip" data-filter="all" aria-pressed="true">All <span id="preset-count-all"></span></button>
+        <button type="button" class="preset-chip" data-filter="mine" aria-pressed="false"><svg viewBox="0 0 18 24" aria-hidden="true"><path d="M2 1h14v21l-7-5-7 5z"/></svg>My Presets <span id="preset-count-mine"></span></button>
+      </div>
+      <div id="preset-gallery" class="preset-gallery" role="group" aria-label="Presets"></div>
+      <p id="preset-empty" class="preset-empty" hidden></p>
+      <div class="preset-actions">
+        <p class="status" id="presets-status" role="status"></p>
+        <div class="row actions">
+          <button type="button" id="preset-edit" class="secondary">Edit in Controls</button>
+          <button type="button" id="preset-apply" class="primary">Apply</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <!-- ================= Setup ================= -->
@@ -95,24 +400,24 @@
     <h2>Setup</h2>
     <p class="intro">
       Connect each controller to the home Wi-Fi first (through the WLED network). Then, with this
-      computer on the same Wi-Fi, find it here and add it.
+      computer on the same Wi-Fi, find it in <strong>Find controllers</strong> and add it.
     </p>
 
-    <section class="setup-section">
+    <section class="setup-section" id="setup-find">
       <h3>Find controllers</h3>
-      <button type="button" id="find-btn" class="primary inline">Find controllers on my network</button>
+      <button type="button" id="find-btn" class="primary inline">Browse my Network</button>
       <p class="hint" id="find-status"></p>
       <ul id="find-help" class="help-list" hidden></ul>
       <ul id="find-results" class="found-list"></ul>
     </section>
 
-    <section class="setup-section">
+    <section class="setup-section" id="setup-yours">
       <div class="section-head">
         <h3>Your controllers</h3>
         <button type="button" id="add-manual-btn" class="link">+ Add by IP address</button>
       </div>
       <ul id="controller-list" class="found-list"></ul>
-      <p id="controller-empty" class="hint">None yet. Find a controller above, or add one by IP address.</p>
+      <p id="controller-empty" class="hint">None yet. In <strong>Find controllers</strong>, tap <strong>Browse my Network</strong>, or <strong>+ Add by IP address</strong>.</p>
       <p id="setup-status" class="status" role="status"></p>
 
       <form id="device-form" class="subform" hidden novalidate>
@@ -167,8 +472,28 @@
     </section>
   </main>
 
+  <dialog id="photo-permission" class="permission-dialog" aria-labelledby="perm-title">
+    <form method="dialog">
+      <svg class="perm-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
+      <h3 id="perm-title">Allow Light Ops to access your photos?</h3>
+      <p>To show your lights on your own house, choose a photo of it from your photo library or take one now.
+        Only the photo you choose is used, and only in this app.</p>
+      <div class="row perm-actions">
+        <button value="deny" class="secondary inline">Not now</button>
+        <button value="allow" class="primary inline" id="perm-allow">Allow access</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/app.js"></script>
   <script src="/setup.js"></script>
+  <script src="/house.js"></script>
+  <script src="/effects.js"></script>
   <script src="/controls.js"></script>
+  <script src="/presets.js"></script>
+  <script src="/zones.js"></script>
+  <script src="/dashboard.js"></script>
+  <script src="/settings.js"></script>
+  <script src="/guide.js"></script>
 </body>
 </html>

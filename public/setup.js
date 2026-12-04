@@ -6,9 +6,9 @@
   let lastFound = [];                          // last discovery results, re-rendered when devices change
   let lastNotResponding = [];                  // announced themselves but didn't answer
 
-  const formError = (text) => { $('device-form-error').textContent = text || ''; };
+  const formError = (text) => setRich($('device-form-error'), text || '');
   const setupStatus = (text, kind = '') => {
-    $('setup-status').textContent = text || '';
+    setRich($('setup-status'), text || '');
     $('setup-status').className = `status ${kind}`;
   };
 
@@ -82,7 +82,7 @@
       }
       renderFound();
     } catch (e) {
-      $('find-status').textContent = e.message;
+      setRich($('find-status'), e.message);
     } finally {
       btn.disabled = false;
     }
@@ -97,11 +97,11 @@
       `Is the computer running the app (address ${searched.computerAddresses.join(', ') || 'unknown'}) on the same ` +
         'Wi-Fi as the controller, not a guest network? Guest networks keep devices from seeing each other.',
       'Look for the controller in your router\'s app or device list (often named "WLED" or "esp32"). ' +
-        'If it is there, use "+ Add by IP address" with the address the router shows.',
+        'If it is there, tap **+ Add by IP address** and enter the address the router shows.',
     ];
     const ul = $('find-help');
     ul.innerHTML = '';
-    for (const t of tips) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+    for (const t of tips) { const li = document.createElement('li'); setRich(li, t); ul.appendChild(li); }
     ul.hidden = false;
   }
 
@@ -286,7 +286,7 @@
         : await api('/api/devices', { method: 'POST', body });
       form.hidden = true;
       await App.reloadDevices();
-      setupStatus(editingId ? `Saved "${d.name}".` : `Added "${d.name}". Select it on the Controls tab to change its lights.`, 'ok');
+      setupStatus(editingId ? `Saved "${d.name}".` : `Added "${d.name}". Select it on the **Controls** tab to change its lights.`, 'ok');
     } catch (err) { formError(err.message); }
   });
 
@@ -327,7 +327,7 @@
     $('setup-submit').disabled = tooMany;
     if (tooMany) {
       $('setup-error').textContent = `The setup has ${profile.pins.length} data pins, one per strip. ` +
-        `This controller has ${d.stripCount} strips: reduce them to ${profile.pins.length} with Edit.`;
+        `This controller has ${d.stripCount} strips: reduce them to ${profile.pins.length} with **Edit**.`;
     }
     panel.hidden = false;
     panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -360,7 +360,7 @@
       showResult(r, file);
       await App.reloadDevices();
     } catch (err) {
-      $('setup-error').textContent = err.message;
+      setRich($('setup-error'), err.message);
     } finally {
       btn.disabled = false;
       btn.textContent = 'Write settings to controller';
