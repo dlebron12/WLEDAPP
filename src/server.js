@@ -4,6 +4,7 @@ const express = require('express');
 const q = require('./db');
 const auth = require('./auth');
 const devices = require('./devices');
+const wled = require('./wled');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -74,7 +75,10 @@ app.post('/api/logout', (req, res) => {
 app.get('/api/me', (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
   const { id, username, created_at: createdAt, selected_device_id: selectedDeviceId, theme } = req.user;
-  res.json({ id, username, createdAt, selectedDeviceId, theme, onboardingStep: req.user.onboarding_step, house: houseJson(req.user) });
+  res.json({
+    id, username, createdAt, selectedDeviceId, theme, onboardingStep: req.user.onboarding_step, house: houseJson(req.user),
+    favoritePresets: favoritePresets(req.user.id),
+  });
 });
 
 // ---------- Getting-started guide ----------
@@ -173,6 +177,20 @@ app.put('/api/me/selected-device', (req, res) => {
   if (!q.findDevice(deviceId, req.user.id)) return res.status(404).json({ error: 'Device not found.' });
   q.setSelectedDevice.run(deviceId, req.user.id);
   res.json({ selectedDeviceId: deviceId });
+});
+
+// ---------- My Presets (bookmarks on the Presets tab) ----------
+// Only effects that play on their own can be bookmarked (not Individual Light or Repeated Pattern).
+const PRESET_EFFECTS = Object.keys(wled.EFFECTS).filter((e) => wled.EFFECTS[e] !== null);
+const favoritePresets = (userId) => q.listFavoritePresets.all(userId).map((r) => r.effect).filter((e) => PRESET_EFFECTS.includes(e));
+
+// { effect: 'candle', saved: true } adds it to My Presets; saved: false removes it.
+app.put('/api/me/favorite-presets', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Not signed in.' });
+  const { effect, saved } = req.body || {};
+  if (!PRESET_EFFECTS.includes(effect) || typeof saved !== 'boolean') return res.status(400).json({ error: 'Unknown preset.' });
+  if (saved) q.addFavoritePreset.run(req.user.id, effect); else q.removeFavoritePreset.run(req.user.id, effect);
+  res.json({ favoritePresets: favoritePresets(req.user.id) });
 });
 
 app.use('/api/devices', devices);

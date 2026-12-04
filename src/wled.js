@@ -11,6 +11,16 @@ const EFFECTS = {
   blink: 1,
   twinkle: 17,
   colorful: 34,
+  // More built-in effects, offered on the Presets tab (and in Controls)
+  breathe: 2,
+  wipe: 3,
+  rainbow: 9,    // "Rainbow" (rainbow cycle) in WLED's list
+  chase: 13,     // "Theater"
+  sparkle: 20,
+  fireworks: 42,
+  fire: 66,      // "Fire 2012"
+  meteor: 76,
+  candle: 88,
 };
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;

@@ -176,6 +176,18 @@ for (let v = version; v < MIGRATIONS.length; v++) {
   })();
 }
 
+// My Presets: the presets each user bookmarked on the Presets tab (one row per user and effect).
+// Created here rather than as a numbered migration, so it doesn't clash with migrations being
+// added on other branches; IF NOT EXISTS makes it safe to run on every start.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS favorite_presets (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    effect     TEXT    NOT NULL,          -- an effect id, like 'candle' (src/wled.js EFFECTS)
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, effect)
+  );
+`);
+
 // Devices with their strips. strip_lengths is a JSON array in strip order, e.g. [300, 250].
 const DEVICE_SELECT = `
   SELECT d.id, d.name, d.host, d.mdns, d.mac, d.configured_at, d.configured_lengths, d.applied_layout,
@@ -233,6 +245,9 @@ module.exports = {
   setOnboardingStep: db.prepare('UPDATE users SET onboarding_step = ? WHERE id = ?'),
   saveHouse: db.prepare('UPDATE users SET house_type = ?, house_lines = ? WHERE id = ?'),
   setHousePhoto: db.prepare('UPDATE users SET house_photo = ? WHERE id = ?'),
+  listFavoritePresets: db.prepare('SELECT effect FROM favorite_presets WHERE user_id = ? ORDER BY created_at, effect'),
+  addFavoritePreset: db.prepare('INSERT OR IGNORE INTO favorite_presets (user_id, effect) VALUES (?, ?)'),
+  removeFavoritePreset: db.prepare('DELETE FROM favorite_presets WHERE user_id = ? AND effect = ?'),
   saveUserSettings: db.prepare('UPDATE users SET theme = ? WHERE id = ?'),
   setSelectedDevice: db.prepare('UPDATE users SET selected_device_id = ? WHERE id = ?'),
   insertUser: db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)'),
