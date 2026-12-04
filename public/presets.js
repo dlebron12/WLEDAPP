@@ -1,5 +1,6 @@
 // Presets tab: every effect as a card with its icon and a small row of lights playing it.
-// Tap a card to choose it, then **Apply** sends it to every strip of the controller (zones keep
+// The chosen preset also plays on the house at the top of the tab, which stays in view while the
+// cards scroll. Tap a card to choose it, then **Apply** sends it to every strip of the controller (zones keep
 // their own looks), or **Edit in Controls** opens it there to change its color and speed.
 // The bookmark in each card's corner saves it to **My Presets** (kept on the account); the
 // **All** / **My Presets** buttons switch the gallery between every preset and the saved ones.
@@ -29,6 +30,53 @@ pre.gallery.innerHTML = Effects.LIST.map((e) => `
 const cards = [...pre.gallery.querySelectorAll('.preset-card')].map((el) => ({
   el, id: el.dataset.id, bulbs: [...el.querySelectorAll('.preset-bulb')], mark: el.querySelector('.preset-mark'),
 }));
+
+// ---------- The house ----------
+// The chosen preset plays on the house at the top of the tab: the 3D Brick Home (house3d.js, drag
+// sideways to turn it), or
+// the user's own photo with the lights where they marked them if they picked **My House**.
+// Until three.js loads (or without WebGL) it shows the flat Brick Home drawing from Controls.
+const STAGE_LIGHTS = 25;
+const stage = { el: $('preset-house'), photo: $('preset-photo'), name: $('preset-playing'), house3d: null };
+stage.el.insertAdjacentHTML('beforeend', '<span class="bulb"><span class="glow"></span></span>'.repeat(STAGE_LIGHTS));
+stage.bulbs = [...stage.el.querySelectorAll('.bulb')];
+stage.glows = stage.bulbs.map((b) => b.querySelector('.glow'));
+const drawing = $('preview').querySelector('.house-art');
+if (drawing) stage.el.prepend(drawing.cloneNode(true));
+
+function placeStageLights(points) {
+  stage.bulbs.forEach((el, i) => {
+    const [x, y] = points[i] || points[points.length - 1] || [50, 50];
+    el.style.setProperty('--hx', `${x}%`);
+    el.style.setProperty('--hy', `${y}%`);
+  });
+}
+function showStageHouse(house) {
+  const mine = house && house.type === 'mine' && house.photoUrl && house.lines && house.lines.length;
+  stage.el.classList.toggle('photo', Boolean(mine));
+  stage.photo.hidden = !mine;
+  if (mine) {
+    placeStageLights(HouseGeo.distribute(house.lines, STAGE_LIGHTS).map(([x, y]) => [x * 100, y * 100]));
+    stage.photo.onload = () => stage.el.style.setProperty('--photo-ratio', `${stage.photo.naturalWidth} / ${stage.photo.naturalHeight}`);
+    if (stage.photo.getAttribute('src') !== house.photoUrl) stage.photo.src = house.photoUrl;
+    else if (stage.photo.complete) stage.photo.onload();
+  } else if (!stage.house3d) {
+    placeStageLights(HouseGeo.distribute(ROOFLINES, STAGE_LIGHTS).map(([x, y]) => [(x / HOUSE_W) * 100, (y / HOUSE_H) * 100]));
+  }
+}
+showStageHouse(null);
+App.onHouseChanged(showStageHouse);
+House3D.whenReady(() => {
+  try {
+    stage.house3d = House3D.mount(stage.el, {
+      count: STAGE_LIGHTS,
+      mode: 'drag',
+      active: () => presetsVisible && !stage.el.classList.contains('photo'),
+      onPlace: placeStageLights,
+    });
+    stage.el.classList.add('three');
+  } catch { /* no WebGL: keep the drawing */ }
+});
 
 // ---------- My Presets ----------
 function showFavorites() {
@@ -85,6 +133,7 @@ function choosePreset(id) {
   presetChoice = id;
   for (const c of cards) c.el.setAttribute('aria-pressed', String(c.id === id));
   setRich(pre.apply, `Apply **${Effects.get(id).name}**`);
+  stage.name.textContent = Effects.get(id).name;
   setPresetStatus('');
 }
 pre.gallery.addEventListener('click', (e) => {
@@ -179,5 +228,12 @@ function playPresets(ms) {
     const fx = Effects.get(c.id);
     c.bulbs.forEach((b, i) => { const [col, level] = fx.fx(i, PRESET_BULBS, t, fx.color); Effects.paint(b, col, level, true); });
   }
+  const chosen = Effects.get(presetChoice);
+  const glow = stage.glows.map((g, i) => {
+    const [col, level] = chosen.fx(i, STAGE_LIGHTS, t, chosen.color);
+    Effects.paint(g, col, level, true);
+    return [col, level];
+  });
+  if (stage.house3d) stage.house3d.setGlow(glow);
   if (!stillPresets) requestAnimationFrame(playPresets);
 }
